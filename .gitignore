@@ -1,0 +1,29 @@
+# 虚拟环境与字节码
+.venv/
+__pycache__/
+*.pyc
+
+# 存档（玩家的世界都在这里，别提交）
+blindtest/
+.wanwusheng/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.sqlitedb
+*.bak-*
+
+# 凭据与本机配置
+.env
+.env.*
+!.env.example
+.mcp.json
+.claude/settings.local.json
+
+# 素材原图对照（含本机路径）
+viewer/assets/manifest.private.json
+
+# 系统杂项
+.DS_Store

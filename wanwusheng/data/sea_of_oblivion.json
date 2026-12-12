@@ -1,0 +1,259 @@
+{
+  "schema_version": "1.3.1",
+  "content_version": "1.1",
+  "chapter_id": "sea_of_oblivion",
+  "chapter_name": "遗忘之海",
+  "chapter_subtitle": "The Sea of Oblivion",
+  "epigraph": "海不问万物来处。\n失其名者，亦有其形。",
+  "rule_id": "fade_on_stall",
+  "stall_threshold": 3,
+  "art_style": {"name": "幻海螺钿", "name_en": "Nacre Lacquer Art"},
+  "theme_palette": {
+    "deep_lacquer": {"label": "深海青漆", "hex": "#163C4A"},
+    "tide_celadon": {"label": "潮汐灰青", "hex": "#56898E"},
+    "nacre_white": {"label": "珍珠母白", "hex": "#E4E8E4"},
+    "shell_mauve": {"label": "幻贝雾紫", "hex": "#C9B8DF"},
+    "conch_pink": {"label": "螺光浅粉", "hex": "#E9CAD8"},
+    "old_gold": {"label": "旧金细丝", "hex": "#D5C19A"}
+  },
+  "seeds": [
+    {"word": "梦", "tags": ["梦"]},
+    {"word": "海", "tags": ["水"]},
+    {"word": "记忆", "tags": ["忆"]},
+    {"word": "回声", "tags": ["声", "忆"]}
+  ],
+  "codex": [
+    {
+      "id": "SO-01",
+      "tier": "常藏",
+      "name": "失名之贝",
+      "clue": "已无人记得是谁曾向海低语。然而贴近它，仍能听见那一句未被潮水带走的话。",
+      "imagery": {
+        "core_entity": "被海水磨去旧纹、却仍珍藏着残余人声或回声的古老贝壳/海螺实体",
+        "core_concept": "身份消失，声音留存",
+        "must_include": [
+          "canonical_word本体必须是贝壳、海螺或螺壳类海洋壳体实物",
+          "体现承载低语、回声或失主声音的意象，且与海洋/潮水相关"
+        ],
+        "examples": ["失名之贝", "无名海螺", "遗声螺", "留声古贝", "空纹听螺"],
+        "reject_if": [
+          "本体仅是抽象的声音、回声或潮声，缺乏贝壳/海螺实物",
+          "本体是普通可食用贝类或毫无留声/遗忘意象的寻常海螺",
+          "本体是乐器号角、瓶罐等非贝螺材质器物"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 3,
+        "required_tags": ["声"], "forbidden_tags": [], "required_relic_tags": [],
+        "parent_any_has": [], "parent_pair_has": [], "min_faded_nodes": null, "max_faded_nodes": null
+      },
+      "hints": [
+        "不限长法，单脉、分枝、融合都可以；全长 ≥ 3。",
+        "血统须含【声】。"
+      ]
+    },
+    {
+      "id": "SO-02",
+      "tier": "常藏",
+      "name": "浮梦水母",
+      "clue": "醒来之人早已忘却昨夜所见。那场未完的梦，却在无人知晓的海中学会了游弋。",
+      "imagery": {
+        "core_entity": "由被遗忘的梦境凝聚而成、在海中独立游弋的半透明虹彩水母生物",
+        "core_concept": "被遗忘的梦脱离原主，获得独立生命",
+        "must_include": [
+          "canonical_word本体必须是水母、海月或同类浮游刺胞海洋生物",
+          "体现由残梦/遗梦化生并在海中自由游动的意象"
+        ],
+        "examples": ["浮梦水母", "遗梦水母", "幻梦海月", "漂梦水母", "游梦水母"],
+        "reject_if": [
+          "本体仍是抽象梦境、雾气、光团而非水母类海洋生物",
+          "本体是鲸、鱼、珊瑚等其他海洋生物",
+          "与梦境脱离原主无关的普通水母"
+        ]
+      },
+      "vein_rules": {
+        "structure": "branch", "distinct_parent_signatures": false, "min_total_len": 3,
+        "required_tags": ["梦", "生"], "forbidden_tags": [], "required_relic_tags": [],
+        "parent_any_has": [], "parent_pair_has": [], "min_faded_nodes": null, "max_faded_nodes": null
+      },
+      "hints": [
+        "它得从一条词脉的某个词上分枝出去再长成（从永驻种子直接分枝不算）；全长 ≥ 3。",
+        "血统须同时含【梦】【生】。"
+      ]
+    },
+    {
+      "id": "SO-03",
+      "tier": "常藏",
+      "name": "褪色沉碑",
+      "clue": "潮水逐一抹去了那些曾被郑重刻下的事。唯有石头仍立在那里，守着一段无人能够讲述的往昔。",
+      "imagery": {
+        "core_entity": "沉没于海底、表面铭文或纹饰已随岁月剥落残缺的古老石碑/残碑",
+        "core_concept": "信息消失，见证仍存",
+        "must_include": [
+          "canonical_word本体必须是石碑、残碑、界碑或无字铭碑类石质立碑实体",
+          "体现沉于海底且刻痕/铭文被潮水磨灭褪色的意象"
+        ],
+        "examples": ["褪色沉碑", "无字海碑", "沉没古碑", "残铭石碑", "忘铭海碑"],
+        "reject_if": [
+          "本体是普通海底礁石、沙砾或大型神殿废墟建筑群而非石碑",
+          "本体是保存完好、字迹清晰的历史碑文",
+          "本体是纸卷、书籍等非石质记录物"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 3,
+        "required_tags": ["土"], "forbidden_tags": [], "required_relic_tags": [],
+        "parent_any_has": [], "parent_pair_has": [], "min_faded_nodes": 1, "max_faded_nodes": null
+      },
+      "hints": [
+        "不限长法；它的来路上至少要有一个词已经褪色，褪色之后全长仍 ≥ 3。",
+        "血统须含【土】（已经褪色的词不算）。"
+      ]
+    },
+    {
+      "id": "SO-04",
+      "tier": "常藏",
+      "name": "寄忆珊瑚",
+      "clue": "那些无处归还的旧事，终于在海底寻得栖身之所。一枝一枝，长成了谁也不曾拥有过的春天。",
+      "imagery": {
+        "core_entity": "吸收散落旧忆并在海底枝蔓丛生、孕育新生态的奇异珊瑚生物",
+        "core_concept": "旧记忆沉积转化为新生命",
+        "must_include": [
+          "canonical_word本体必须是珊瑚、珊瑚枝、珊瑚丛或珊瑚礁生态体",
+          "体现寄托/吸收无主旧忆并借此生长繁衍的意象"
+        ],
+        "examples": ["寄忆珊瑚", "忆贝珊瑚", "旧事珊瑚", "虹忆珊瑚丛", "拾忆珊瑚"],
+        "reject_if": [
+          "本体是陆生树木、花草或海藻而非珊瑚",
+          "本体是无生命的贝壳堆积、死礁或普通宝石工艺品",
+          "与记忆沉积化生无关的寻常海底珊瑚"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 4,
+        "required_tags": ["忆", "生"], "forbidden_tags": [], "required_relic_tags": [],
+        "parent_any_has": [], "parent_pair_has": [], "min_faded_nodes": null, "max_faded_nodes": null
+      },
+      "hints": [
+        "不限长法；全长需达 4。",
+        "血统须同时含【忆】【生】。"
+      ]
+    },
+    {
+      "id": "SO-05",
+      "tier": "常藏",
+      "name": "洗忆之潮",
+      "clue": "它来时不曾携走一粒沙，退去时，万物却都轻了一些。",
+      "imagery": {
+        "core_entity": "温和洗去旧忆与赘饰、令万物回归轻盈纯粹原初形态的神秘海潮/潮汐",
+        "core_concept": "释去过去，保留存在",
+        "must_include": [
+          "canonical_word本体必须是潮汐、海潮、浪潮或特定海域水流现象",
+          "体现温和涤去记忆负担、化繁归轻而非破坏吞噬的意象"
+        ],
+        "examples": ["洗忆之潮", "涤忆海潮", "轻潮", "褪忆潮汐", "净忆之潮"],
+        "reject_if": [
+          "本体是海啸、风暴等毁灭性灾害，或静态湖泊/水滴",
+          "本体是携带泥沙砾石的浊浪、实体器物或海洋生物",
+          "本体仅是抽象概念「遗忘」而非潮汐水体现象"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 3,
+        "required_tags": ["水", "虚"], "forbidden_tags": ["土"], "required_relic_tags": [],
+        "parent_any_has": [], "parent_pair_has": [], "min_faded_nodes": null, "max_faded_nodes": null
+      },
+      "hints": [
+        "不限长法；全长 ≥ 3。",
+        "血统须含【水】【虚】，且不得含【土】。"
+      ]
+    },
+    {
+      "id": "SO-06",
+      "tier": "深藏",
+      "name": "无岸航图",
+      "clue": "旧日归途尽为潮水所洗，再无一岸可循。唯有忘却来路之人，方能在空白中望见未曾存在的彼岸。",
+      "imagery": {
+        "core_entity": "旧航线脱落殆尽后、在空白漆面或卷面上浮现未知新海域的古老航图/海图",
+        "core_concept": "主动舍弃既有路径，以遗忘开启新世界",
+        "must_include": [
+          "canonical_word本体必须是航图、海图、航海图卷或星海图谱类器物",
+          "体现旧航路抹去、无岸空白与指向未知新海域的意象"
+        ],
+        "examples": ["无岸航图", "空白海图", "忘途航图", "未至海图", "无归航图"],
+        "reject_if": [
+          "本体是罗盘、船只、灯塔或石碑，而非航图/海图图卷",
+          "本体是记录明确陆地坐标与返航路线的传统地图",
+          "本体仅是抽象的海域风景或「新世界」概念，缺乏图谱器物实体"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 4,
+        "required_tags": ["器", "虚"], "forbidden_tags": ["忆"], "required_relic_tags": [],
+        "parent_any_has": [], "parent_pair_has": [], "min_faded_nodes": 1, "max_faded_nodes": null
+      },
+      "hints": [
+        "不限长法；它的来路上至少要有一个词已经褪色，褪色之后全长仍需达 4。",
+        "血统须含【器】【虚】，且不得含【忆】：种子自带【忆】、或带着【忆】的遗痕开局都不行；路上沾到的【忆】，可以靠褪色洗掉。"
+      ]
+    },
+    {
+      "id": "SO-07",
+      "tier": "深藏",
+      "name": "重逢鲸歌",
+      "clue": "两鲸各负半阕旧歌，余音将尽。幸于最后一声沉寂之前彼此相和，遂成世间未曾有过的曲子。",
+      "imagery": {
+        "core_entity": "两头各怀残缺旧歌的鲸在余音消散前相遇相和、共同谱成的全新鲸歌/和鸣乐曲",
+        "core_concept": "在消逝之前及时相遇，将残缺重构为新的完整",
+        "must_include": [
+          "canonical_word本体必须是鲸歌、鲸鸣乐曲、双鲸和鸣曲或交织声纹之歌",
+          "体现两段残缺旧声彼此应和、共成新曲的重逢意象"
+        ],
+        "examples": ["重逢鲸歌", "双鲸和鸣", "合璧鲸歌", "新世鲸歌", "相和鲸鸣"],
+        "reject_if": [
+          "本体仅为单头孤鲸或静止鲸鱼躯体，未落脚于歌声/和鸣乐曲",
+          "本体是人鱼之歌、风声、贝壳回声等与鲸无关的乐音",
+          "仅表达独自沉寂或单纯复原旧曲，缺乏两脉相遇共创之意"
+        ]
+      },
+      "vein_rules": {
+        "structure": "merge", "distinct_parent_signatures": true, "min_total_len": 4,
+        "required_tags": ["声", "生"], "forbidden_tags": [], "required_relic_tags": [],
+        "parent_any_has": [], "parent_pair_has": [], "min_faded_nodes": null, "max_faded_nodes": 0
+      },
+      "hints": [
+        "需由两条异血的词脉融合而生，全长 ≥ 4；它的来路上不能有任何一个词褪色。",
+        "血统须同时含【声】【生】。"
+      ]
+    },
+    {
+      "id": "SO-08",
+      "tier": "传世",
+      "name": "遗岁之珠",
+      "clue": "此海已忘却那座花园，也不知世间曾有四季。唯有一粒珠中，仍封存着不属于此界的一瞬光阴。",
+      "imagery": {
+        "core_entity": "在遗忘之海中包裹异界残存光阴、历经冲刷凝结而成的虹彩珍珠/宝珠",
+        "core_concept": "穿越遗忘与世界边界的时间传承",
+        "must_include": [
+          "canonical_word本体必须是珍珠、海珠或由贝母层层包裹凝成的宝珠实体",
+          "体现封存来自异界/往世的一瞬光阴、虽忘旧貌而留岁痕的意象"
+        ],
+        "examples": ["遗岁之珠", "封时海珠", "岁痕珍珠", "异世时珠", "残光海珠"],
+        "reject_if": [
+          "本体是沙漏、怀表、花朵或贝壳本体，而非凝结出的珍珠/宝珠",
+          "本体仅是普通装饰珍珠，毫无封存旧光阴/跨界遗痕意象",
+          "本体是抽象的时间概念或纯水滴露珠"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 4,
+        "required_tags": ["忆", "时"], "forbidden_tags": [], "required_relic_tags": ["时"],
+        "parent_any_has": [], "parent_pair_has": [], "min_faded_nodes": 1, "max_faded_nodes": null
+      },
+      "hints": [
+        "须取种开局，遗痕里带【时】；它的来路上至少要有一个词已经褪色，褪色之后全长仍需达 4。",
+        "血统须含【忆】【时】（遗痕里带来的也算）。"
+      ]
+    }
+  ]
+}

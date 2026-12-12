@@ -1,0 +1,288 @@
+{
+  "schema_version": "1.3.1",
+  "content_version": "1.0-lit-final",
+  "chapter_id": "eternal_night",
+  "chapter_name": "永夜之境",
+  "chapter_subtitle": "The Realm of Eternal Night",
+  "epigraph": "此界未曾迎来白昼。\n然万物自有其生息之道，微明亦能自幽暗中诞生。",
+  "rule_id": "no_life_without_source",
+  "theme_palette": {
+    "eternal_indigo": {
+      "label": "永夜靛",
+      "hex": "#111629"
+    },
+    "abyss_violet": {
+      "label": "幽岩紫",
+      "hex": "#35344F"
+    },
+    "frost_mist": {
+      "label": "寒雾蓝",
+      "hex": "#7790BC"
+    },
+    "moon_silver": {
+      "label": "月霜银",
+      "hex": "#B9C9DE"
+    },
+    "phosphor_jade": {
+      "label": "磷光青",
+      "hex": "#83D8BF"
+    },
+    "leyline_gold": {
+      "label": "地脉金",
+      "hex": "#C7A36C"
+    }
+  },
+  "seeds": [
+    {
+      "word": "夜",
+      "tags": [
+        "暗"
+      ]
+    },
+    {
+      "word": "月",
+      "tags": [
+        "暗",
+        "寒"
+      ]
+    },
+    {
+      "word": "影",
+      "tags": [
+        "暗",
+        "虚"
+      ]
+    },
+    {
+      "word": "寒",
+      "tags": [
+        "寒"
+      ]
+    }
+  ],
+  "codex": [
+    {
+      "id": "EN-01",
+      "tier": "常藏",
+      "name": "月光湖",
+      "clue": "天上零落的一点银白，到了此处，便再也不肯离去。",
+      "imagery": "幽暗或永夜环境中承接微光、月色或辉光的湖泊、水域或水潭。",
+      "vein_rules": {
+        "structure": "single",
+        "distinct_parent_signatures": false,
+        "min_total_len": 4,
+        "required_tags": [
+          "暗",
+          "水",
+          "光"
+        ],
+        "forbidden_tags": [],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": []
+      },
+      "hints": [
+        "单脉即可成形，全长需达 4。",
+        "血统须同时包含【暗】【水】【光】。"
+      ]
+    },
+    {
+      "id": "EN-02",
+      "tier": "常藏",
+      "name": "幽辉晶脉",
+      "clue": "深岩从未见过天空，却在漫长的岁月里，养出了一寸透明的辉芒。",
+      "imagery": "黑暗岩层中孕育、自身透光或折光的非生命晶体、矿石或矿脉。",
+      "vein_rules": {
+        "structure": "single",
+        "distinct_parent_signatures": false,
+        "min_total_len": 4,
+        "required_tags": [
+          "暗",
+          "土",
+          "光"
+        ],
+        "forbidden_tags": [
+          "生"
+        ],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": []
+      },
+      "hints": [
+        "单脉成形，全长需达 4，血统含【暗】【土】【光】。",
+        "须为纯粹死物脉象，血统不得含【生】。"
+      ]
+    },
+    {
+      "id": "EN-03",
+      "tier": "常藏",
+      "name": "荧光森林",
+      "clue": "当黑暗不再是光的缺席，而成为生命的养分……",
+      "imagery": "在永夜中依靠自身微光或磷光生长的森林、菌林或发光植物群落。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 5,
+        "required_tags": [
+          "生",
+          "光",
+          "寒"
+        ],
+        "forbidden_tags": [],
+        "required_relic_tags": [],
+        "parent_any_has": [
+          "生"
+        ],
+        "parent_pair_has": []
+      },
+      "hints": [
+        "需由两条异血统词脉融合而生，且至少一条父脉含【生】。",
+        "合并后全长 ≥ 5，血统须含【生】【光】【寒】。"
+      ]
+    },
+    {
+      "id": "EN-04",
+      "tier": "常藏",
+      "name": "深渊暖海",
+      "clue": "此处不曾映过星月，寒意却在深处止步。大地的余温，缓缓流过寂静。",
+      "imagery": "藏于永夜或地底深处、受地热或暗火温煦的暖海、暗湖或热泉水域。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 5,
+        "required_tags": [
+          "暗",
+          "热",
+          "水"
+        ],
+        "forbidden_tags": [],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": [
+          [
+            "热"
+          ],
+          [
+            "水"
+          ]
+        ]
+      },
+      "hints": [
+        "需由分别含【热】与含【水】的两条异血统词脉融合而生。",
+        "合并后全长 ≥ 5，血统须含【暗】【热】【水】。"
+      ]
+    },
+    {
+      "id": "EN-05",
+      "tier": "常藏",
+      "name": "无光听谷",
+      "clue": "此处从无一缕辉光。只须轻唤一声，远近高低便各自有了答复。",
+      "imagery": "无光黑暗中以回声、声音或震动勾勒空间的峡谷、洞窟、回廊或寂地。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 4,
+        "required_tags": [
+          "暗",
+          "虚",
+          "声"
+        ],
+        "forbidden_tags": [
+          "光"
+        ],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": []
+      },
+      "hints": [
+        "需融合而生，且血统中绝不可出现【光】。",
+        "合并后全长 ≥ 4，血统须含【暗】【虚】【声】。"
+      ]
+    },
+    {
+      "id": "EN-06",
+      "tier": "深藏",
+      "name": "地心暖城",
+      "clue": "其民不识白昼，却循大地余温而居。久之，独居者有了邻里，邻里有了街巷。",
+      "imagery": "完全不依赖光亮、依托地热或化学能存续的地下盲眼聚落、暖城或化能文明。",
+      "vein_rules": {
+        "structure": "double_merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 6,
+        "required_tags": [
+          "暗",
+          "热",
+          "生",
+          "器"
+        ],
+        "forbidden_tags": [
+          "光"
+        ],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": []
+      },
+      "hints": [
+        "需历经二次异血统融合，且最终全长 ≥ 6。",
+        "血统须齐聚【暗】【热】【生】【器】，且不得含【光】。"
+      ]
+    },
+    {
+      "id": "EN-07",
+      "tier": "深藏",
+      "name": "极夜星帷",
+      "clue": "不借火种，亦无人织就。至寒之上，有薄彩随风舒卷，仿佛自有呼吸。",
+      "imagery": "高悬寒夜天穹、随气流飘荡且具灵性美感的极光、冷光天幕或星辉流云。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 7,
+        "required_tags": [
+          "暗",
+          "寒",
+          "风",
+          "光",
+          "灵"
+        ],
+        "forbidden_tags": [
+          "热",
+          "器"
+        ],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": []
+      },
+      "hints": [
+        "需融合而生且全长 ≥ 7，血统不得含【热】与【器】。",
+        "合并血统须齐聚【暗】【寒】【风】【光】【灵】。"
+      ]
+    },
+    {
+      "id": "EN-08",
+      "tier": "传世",
+      "name": "怀昼古树",
+      "clue": "此地从未有过白昼，年轮深处却藏着异世的暖意。至今仍有微明逸出。",
+      "imagery": "扎根永夜却封存着旧日白昼记忆、透出微光的古树、神木或植物奇观。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 6,
+        "required_tags": [
+          "生",
+          "光",
+          "忆"
+        ],
+        "forbidden_tags": [],
+        "required_relic_tags": [
+          "忆"
+        ],
+        "parent_any_has": [],
+        "parent_pair_has": []
+      },
+      "hints": [
+        "传世脉象：需借跨局取种携带【忆】之遗痕入局。",
+        "需融合且全长 ≥ 6，合并血统须含【生】【光】【忆】。"
+      ]
+    }
+  ]
+}

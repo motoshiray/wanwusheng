@@ -1,0 +1,362 @@
+{
+  "schema_version": "1.3.1",
+  "content_version": "2.2",
+  "chapter_id": "garden_of_time",
+  "chapter_name": "时间花园",
+  "chapter_subtitle": "Botanical Almanac of Time",
+  "epigraph": "此界之中，光阴亦有根须。\n有花开于昨日，有果结于来年。\n万物不必循时而生，时间亦可由万物而生。",
+  "rule_id": "periodic_mutation",
+  "mutation_schedule": [
+    {
+      "turn": 3,
+      "type": "衰老",
+      "tags": [
+        "时",
+        "死"
+      ]
+    },
+    {
+      "turn": 6,
+      "type": "结晶",
+      "tags": [
+        "时",
+        "土"
+      ]
+    },
+    {
+      "turn": 9,
+      "type": "逆转",
+      "tags": [
+        "时",
+        "虚"
+      ]
+    },
+    {
+      "turn": 12,
+      "type": "再生",
+      "tags": [
+        "时",
+        "生"
+      ]
+    }
+  ],
+  "theme_palette": {
+    "ivory_paper": {
+      "label": "暖象牙纸",
+      "hex": "#F5EBDD"
+    },
+    "antique_rose": {
+      "label": "旧蔷薇粉",
+      "hex": "#D8A39A"
+    },
+    "sage_green": {
+      "label": "鼠尾草绿",
+      "hex": "#939E88"
+    },
+    "apricot_blush": {
+      "label": "杏桃色",
+      "hex": "#E8BA9D"
+    },
+    "dusk_blue": {
+      "label": "暮时蓝",
+      "hex": "#8C9FAF"
+    },
+    "autumn_gold": {
+      "label": "秋实金",
+      "hex": "#CBA16B"
+    }
+  },
+  "seeds": [
+    {
+      "word": "钟",
+      "tags": [
+        "器",
+        "时"
+      ]
+    },
+    {
+      "word": "春",
+      "tags": [
+        "生",
+        "时"
+      ]
+    },
+    {
+      "word": "瞬间",
+      "tags": [
+        "时",
+        "虚"
+      ]
+    },
+    {
+      "word": "循环",
+      "tags": [
+        "时",
+        "虚"
+      ]
+    }
+  ],
+  "codex": [
+    {
+      "id": "TG-01",
+      "tier": "常藏",
+      "name": "四时共生花",
+      "clue": "一枝尚待春来，一枝已结秋实。它们饮着同一处根须的水。",
+      "imagery": "同一株植物或花木个体上同时呈现出萌芽、开花、结果、凋零等不同季节或荣枯阶段的幻想植物；造物本体须为单株花木植物，而非整片岛屿或大生态。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": false,
+        "min_total_len": 4,
+        "required_tags": [
+          "生",
+          "死",
+          "时"
+        ],
+        "forbidden_tags": [],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": [],
+        "min_mutations": 0,
+        "required_mutations": [
+          "衰老"
+        ],
+        "forbidden_mutations": []
+      },
+      "hints": [
+        "需由两条词脉融合而生（同根的两枝也可以，不必异血），全长 ≥ 4；来路上要经历过一次「衰老」蜕变。",
+        "血统须同时含【生】【死】【时】。"
+      ]
+    },
+    {
+      "id": "TG-02",
+      "tier": "常藏",
+      "name": "逆岁之河",
+      "clue": "每一滴远行的水，最终都回到了它初次离开大地的地方。",
+      "imagery": "逆着时间流淌、能够复原已经发生的自然变化（如水归源头、万物返旧）的河流或自然水体；造物本体须为河流或水域，强调时间回溯而非单纯水流改道。",
+      "vein_rules": {
+        "structure": "single",
+        "distinct_parent_signatures": false,
+        "min_total_len": 5,
+        "required_tags": [
+          "水",
+          "时",
+          "虚"
+        ],
+        "forbidden_tags": [
+          "器"
+        ],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": [],
+        "min_mutations": 0,
+        "required_mutations": [
+          "逆转"
+        ],
+        "forbidden_mutations": []
+      },
+      "hints": [
+        "单脉成形，全长需达 5；它的来路上要经历过一次「逆转」蜕变。",
+        "血统须含【水】【时】【虚】，且不得含【器】。"
+      ]
+    },
+    {
+      "id": "TG-03",
+      "tier": "常藏",
+      "name": "凝时琥珀",
+      "clue": "花粉尚未落地，雨滴尚未触及花瓣。那一刻，此后再无后来。",
+      "imagery": "封存住一个尚未终结的生机瞬间（如悬停的花粉、雨滴或花瓣刹那）的透明琥珀或矿物结晶；造物本体须为透明矿物或琥珀，强调凝滞瞬间而非保存死骸的普通化石。",
+      "vein_rules": {
+        "structure": "single",
+        "distinct_parent_signatures": false,
+        "min_total_len": 4,
+        "required_tags": [
+          "土",
+          "生",
+          "时",
+          "虚"
+        ],
+        "forbidden_tags": [
+          "死"
+        ],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": [],
+        "min_mutations": 0,
+        "required_mutations": [
+          "结晶"
+        ],
+        "forbidden_mutations": [
+          "衰老"
+        ]
+      },
+      "hints": [
+        "单脉成形，全长需达 4；它的来路上要经历过一次「结晶」蜕变，且不能经历「衰老」。",
+        "血统须齐聚【土】【生】【时】【虚】，绝不可沾染【死】。"
+      ]
+    },
+    {
+      "id": "TG-04",
+      "tier": "常藏",
+      "name": "返龄蝶",
+      "clue": "羽翼愈是轻盈，离初生便愈近。待它飞尽一生，又将安睡于枝头。",
+      "imagery": "从成熟逐渐回归幼年、经历逆向生命周期（由成虫退回茧蛹或初生形态）的蝶类或相近有翼幻想生物；造物本体须为有翼活物，而非静止植物或器物。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 5,
+        "required_tags": [
+          "生",
+          "风",
+          "时",
+          "虚"
+        ],
+        "forbidden_tags": [
+          "死"
+        ],
+        "required_relic_tags": [],
+        "parent_any_has": [
+          "生"
+        ],
+        "parent_pair_has": [],
+        "min_mutations": 0,
+        "required_mutations": [],
+        "forbidden_mutations": [
+          "衰老"
+        ]
+      },
+      "hints": [
+        "需由两条异血统词脉融合而生（至少一条父脉含【生】），全长 ≥ 5；来路上不能经历「衰老」蜕变。",
+        "合并血统须齐聚【生】【风】【时】【虚】，且不得含【死】。"
+      ]
+    },
+    {
+      "id": "TG-05",
+      "tier": "常藏",
+      "name": "候时沙漏",
+      "clue": "其中所盛并非尘沙。每落下一粒，便有一件尚未发生的小事来到世间。",
+      "imagery": "能够储存、筛选或逐粒释放「尚未发生的未来小事与光阴」的古典沙漏或容器；造物本体须为器物，且核心在于盛放未来事件而非普通计测流逝。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 5,
+        "required_tags": [
+          "器",
+          "土",
+          "时",
+          "虚"
+        ],
+        "forbidden_tags": [],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": [],
+        "min_mutations": 1,
+        "required_mutations": [],
+        "forbidden_mutations": []
+      },
+      "hints": [
+        "需由两条异血统词脉融合而生，全长 ≥ 5；来路上至少要有一次蜕变。",
+        "合并血统须齐聚【器】【土】【时】【虚】。"
+      ]
+    },
+    {
+      "id": "TG-06",
+      "tier": "深藏",
+      "name": "往复之屿",
+      "clue": "此处每一次消亡，皆是下一次初生。大地从不曾真正告别任何事物。",
+      "imagery": "具有完整生长、衰亡与再生闭环循环的岛屿、浮洲或独立微缩自然生态；造物本体须为岛屿或完整自然生态空间，而非单株植物或人造聚落。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 7,
+        "required_tags": [
+          "土",
+          "水",
+          "生",
+          "死",
+          "时"
+        ],
+        "forbidden_tags": [],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": [],
+        "min_mutations": 0,
+        "required_mutations": [
+          "衰老",
+          "再生"
+        ],
+        "forbidden_mutations": []
+      },
+      "hints": [
+        "需由两条异血统词脉融合而生，全长 ≥ 7；来路上要先后经历「衰老」与「再生」两次蜕变。",
+        "血统须齐聚【土】【水】【生】【死】【时】。"
+      ]
+    },
+    {
+      "id": "TG-07",
+      "tier": "深藏",
+      "name": "昨日之城",
+      "clue": "有人方才砌下第一块砖，隔街的墙却已历经百年风雨。其民各自居于不同的今日。",
+      "imagery": "不同街区、建筑或居民同时处于不同历史年代（初建砖墙与百年古迹并存）、呈现时间错位共存的聚落、古城或文明；造物本体须为城邑聚落或文明空间。",
+      "vein_rules": {
+        "structure": "double_merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 7,
+        "required_tags": [
+          "器",
+          "土",
+          "生",
+          "忆",
+          "时"
+        ],
+        "forbidden_tags": [
+          "梦"
+        ],
+        "required_relic_tags": [],
+        "parent_any_has": [],
+        "parent_pair_has": [],
+        "min_mutations": 2,
+        "required_mutations": [],
+        "forbidden_mutations": []
+      },
+      "hints": [
+        "需历经二次异血统融合，全长 ≥ 7；来路上至少要有两次蜕变。",
+        "血统须齐聚【器】【土】【生】【忆】【时】，且不得含【梦】。"
+      ]
+    },
+    {
+      "id": "TG-08",
+      "tier": "传世",
+      "name": "续世花历",
+      "clue": "册中所记，并非此界曾有的岁月。每翻过一页，便有一段异世光阴重新开花。",
+      "imagery": "继承旧世界遗痕、将已经结束的异世岁月重新转化为开花植物或物候记录的幻想历书、手稿或花谱；造物本体须为承载异世物候花期的历书册页类器物。",
+      "vein_rules": {
+        "structure": "merge",
+        "distinct_parent_signatures": true,
+        "min_total_len": 6,
+        "required_tags": [
+          "器",
+          "生",
+          "忆",
+          "时"
+        ],
+        "forbidden_tags": [],
+        "required_relic_tags": [
+          "生"
+        ],
+        "parent_any_has": [
+          "器"
+        ],
+        "parent_pair_has": [],
+        "min_mutations": 0,
+        "required_mutations": [
+          "再生"
+        ],
+        "forbidden_mutations": []
+      },
+      "hints": [
+        "传世脉象：需借跨局取种携带【生】之遗痕入局，并经异血统融合（至少一条父脉含【器】）；来路上要经历过一次「再生」蜕变。",
+        "合并后全长 ≥ 6，血统须齐聚【器】【生】【忆】【时】。"
+      ]
+    }
+  ]
+}

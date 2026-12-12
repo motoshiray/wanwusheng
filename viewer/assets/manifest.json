@@ -1,0 +1,327 @@
+{
+ "bottle": {
+  "file": "bottle.png",
+  "width": 960,
+  "height": 960
+ },
+ "cover-eternal_night": {
+  "file": "cover-eternal_night.jpg",
+  "width": 1672,
+  "height": 941
+ },
+ "EN-01": {
+  "file": "en-01.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "EN-02": {
+  "file": "en-02.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "EN-03": {
+  "file": "en-03.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "EN-04": {
+  "file": "en-04.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "EN-05": {
+  "file": "en-05.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "EN-06": {
+  "file": "en-06.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "EN-07": {
+  "file": "en-07.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "EN-08": {
+  "file": "en-08.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "bottle-garden_of_time": {
+  "file": "bottle-garden_of_time.png",
+  "width": 960,
+  "height": 960
+ },
+ "cover-garden_of_time": {
+  "file": "cover-garden_of_time.jpg",
+  "width": 1672,
+  "height": 941
+ },
+ "TG-01": {
+  "file": "tg-01.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "TG-02": {
+  "file": "tg-02.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "TG-03": {
+  "file": "tg-03.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "TG-04": {
+  "file": "tg-04.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "TG-05": {
+  "file": "tg-05.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "TG-06": {
+  "file": "tg-06.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "TG-07": {
+  "file": "tg-07.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "TG-08": {
+  "file": "tg-08.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "cover-sea_of_oblivion": {
+  "file": "cover-sea_of_oblivion.jpg",
+  "width": 1672,
+  "height": 941
+ },
+ "SO-01": {
+  "file": "so-01.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "SO-02": {
+  "file": "so-02.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "SO-03": {
+  "file": "so-03.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "SO-04": {
+  "file": "so-04.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "SO-05": {
+  "file": "so-05.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "SO-06": {
+  "file": "so-06.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "SO-07": {
+  "file": "so-07.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "SO-08": {
+  "file": "so-08.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "bottle-unwritten_cosmos": {
+  "file": "bottle-unwritten_cosmos.png",
+  "width": 960,
+  "height": 960
+ },
+ "cover-unwritten_cosmos": {
+  "file": "cover-unwritten_cosmos.jpg",
+  "width": 1672,
+  "height": 941
+ },
+ "UC-01": {
+  "file": "uc-01.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "UC-02": {
+  "file": "uc-02.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "UC-03": {
+  "file": "uc-03.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "UC-04": {
+  "file": "uc-04.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "UC-05": {
+  "file": "uc-05.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "UC-06": {
+  "file": "uc-06.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "UC-07": {
+  "file": "uc-07.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "UC-08": {
+  "file": "uc-08.jpg",
+  "width": 1086,
+  "height": 1448
+ },
+ "cabinet-top": {
+  "file": "cabinet-top.png",
+  "width": 1600,
+  "height": 260
+ },
+ "cabinet-row": {
+  "file": "cabinet-row.png",
+  "width": 1600,
+  "height": 560
+ },
+ "cabinet-bottom": {
+  "file": "cabinet-bottom.png",
+  "width": 1600,
+  "height": 200
+ },
+ "page-texture": {
+  "file": "page-texture.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-garden_of_time-flower_bed": {
+  "file": "plate-garden_of_time-flower_bed.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-garden_of_time-time_court": {
+  "file": "plate-garden_of_time-time_court.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-garden_of_time-amber_crystal": {
+  "file": "plate-garden_of_time-amber_crystal.jpg",
+  "width": 1200,
+  "height": 1200
+ },
+ "plate-garden_of_time-year_stream": {
+  "file": "plate-garden_of_time-year_stream.jpg",
+  "width": 1200,
+  "height": 1200
+ },
+ "plate-garden_of_time-wither_field": {
+  "file": "plate-garden_of_time-wither_field.jpg",
+  "width": 1200,
+  "height": 1200
+ },
+ "plate-garden_of_time-era_town": {
+  "file": "plate-garden_of_time-era_town.jpg",
+  "width": 1200,
+  "height": 1200
+ },
+ "plate-sea_of_oblivion-open_sea": {
+  "file": "plate-sea_of_oblivion-open_sea.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-sea_of_oblivion-reef_garden": {
+  "file": "plate-sea_of_oblivion-reef_garden.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-sea_of_oblivion-sunken_ruin": {
+  "file": "plate-sea_of_oblivion-sunken_ruin.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-sea_of_oblivion-tide_flat": {
+  "file": "plate-sea_of_oblivion-tide_flat.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-sea_of_oblivion-abyss_trench": {
+  "file": "plate-sea_of_oblivion-abyss_trench.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-sea_of_oblivion-pearl_bed": {
+  "file": "plate-sea_of_oblivion-pearl_bed.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-eternal_night-void": {
+  "file": "plate-eternal_night-void.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-eternal_night-tundra_rock": {
+  "file": "plate-eternal_night-tundra_rock.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-eternal_night-abyss_water": {
+  "file": "plate-eternal_night-abyss_water.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-eternal_night-cavern_crystal": {
+  "file": "plate-eternal_night-cavern_crystal.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-eternal_night-glow_grove": {
+  "file": "plate-eternal_night-glow_grove.jpg",
+  "width": 1024,
+  "height": 1024
+ },
+ "plate-eternal_night-ruin_spire": {
+  "file": "plate-eternal_night-ruin_spire.jpg",
+  "width": 1200,
+  "height": 1200
+ },
+ "plate-unwritten_cosmos-star_orrery": {
+  "file": "plate-unwritten_cosmos-star_orrery.jpg",
+  "width": 1200,
+  "height": 1200
+ },
+ "plate-unwritten_cosmos-loom_field": {
+  "file": "plate-unwritten_cosmos-loom_field.jpg",
+  "width": 1200,
+  "height": 1200
+ },
+ "plate-unwritten_cosmos-endless_arcade": {
+  "file": "plate-unwritten_cosmos-endless_arcade.jpg",
+  "width": 1200,
+  "height": 1200
+ },
+ "plate-unwritten_cosmos-inverted_isle": {
+  "file": "plate-unwritten_cosmos-inverted_isle.jpg",
+  "width": 1200,
+  "height": 1200
+ }
+}

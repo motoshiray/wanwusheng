@@ -1,0 +1,259 @@
+{
+  "schema_version": "1.3.1",
+  "content_version": "1.0",
+  "chapter_id": "unwritten_cosmos",
+  "chapter_name": "未知万象",
+  "chapter_subtitle": "The Unwritten Cosmos",
+  "epigraph": "天地之理，未必止于已知。\n凡不可思议者，亦可自成秩序。",
+  "metaphor": "经纬为法，万物为纹。",
+  "rule_id": "law_collapse",
+  "seeds": [
+    {"word": "矛盾", "tags": ["虚"]},
+    {"word": "永恒", "tags": ["时"]},
+    {"word": "界石", "tags": ["土"]},
+    {"word": "律尺", "tags": ["器"]}
+  ],
+  "art_style": {"name": "创世织锦", "name_en": "The Tapestry of Creation"},
+  "theme_palette": {
+    "ancient_crimson": {"label": "古绯红", "hex": "#783E46"},
+    "ochre_brown": {"label": "赤赭棕", "hex": "#AA6650"},
+    "aged_gold": {"label": "岁金丝", "hex": "#C6A471"},
+    "olive_green": {"label": "橄榄绿", "hex": "#687356"},
+    "ivory_silk": {"label": "象牙丝", "hex": "#E2D2AF"},
+    "umber_black": {"label": "玄褐黑", "hex": "#453B36"}
+  },
+  "codex": [
+    {
+      "id": "UC-01",
+      "tier": "常藏",
+      "name": "逆坠之石",
+      "clue": "此石无翼，亦不借风。凡离地之时，便向苍穹坠去，仿佛天上方是万物的归处。",
+      "imagery": {
+        "core_entity": "遵循反常重力法则、天然向天空坠落且需锁链系地的奇异矿石或石质实体",
+        "core_concept": "重力方向反转，上与下并非绝对",
+        "must_include": [
+          "canonical_word本体必须是矿石、石块、陨石或石质实体",
+          "体现天然向苍穹坠落的反常重力性质，且与本局法则一致"
+        ],
+        "examples": ["逆坠之石", "升坠矿石", "落天石", "倒悬原石", "向穹坠石"],
+        "reject_if": [
+          "本体是借风力托举、长有羽翼或依靠浮力漂浮的普通飞行物/浮空石",
+          "本体是无重力失重漂浮物而非向天空坠落",
+          "本体是有生命的飞禽或非石质器物"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 3,
+        "required_tags": ["土"], "forbidden_tags": [], "required_relic_tags": [],
+        "requires_law_active": true, "require_post_law_step": false, "requires_relic": false
+      },
+      "hints": [
+        "需先完成一次异血融合坍缩确立本界法则；此后不限脉型，全长 ≥ 3 即可定型。",
+        "血统需包含【土】（来自矿石、界石或石质类节点），本体落脚于天然向天坠落的石质实体。"
+      ]
+    },
+    {
+      "id": "UC-02",
+      "tier": "常藏",
+      "name": "纳穹之匣",
+      "clue": "匣不过方寸，启之却见山川迢递。纵行至目力所尽，仍有天地在其更远之处。",
+      "imagery": {
+        "core_entity": "外表方寸小巧、内部却容纳真实尺度山川与远方天地的反常空间容器/古老匣子",
+        "core_concept": "内部空间与外部尺度不再对应，容纳万物者未必庞大",
+        "must_include": [
+          "canonical_word本体必须是匣、盒、箱、囊等实体容器",
+          "体现内部空间真实尺度远超外部尺寸、内藏广阔天地的异常性质，且与本局法则一致"
+        ],
+        "examples": ["纳穹之匣", "方寸界匣", "藏天古盒", "容穹宝匣", "无涯小匣"],
+        "reject_if": [
+          "本体是微缩盆景模型、投影仪或空间错觉画框",
+          "本体仅是通往他处的单纯传送门而非收纳空间的容器",
+          "本体是广阔山川风景本身，缺少方寸容器实体"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 4,
+        "required_tags": ["器"], "forbidden_tags": [], "required_relic_tags": [],
+        "requires_law_active": true, "require_post_law_step": false, "requires_relic": false
+      },
+      "hints": [
+        "需先通过异血融合确立本界法则；此后不限脉型，但全长需延展至 4，以承托方寸之外的远方。",
+        "血统需包含【器】（来自律尺、匣盒等器物节点），本体落脚于内藏真实广阔天地的反常空间容器。"
+      ]
+    },
+    {
+      "id": "UC-03",
+      "tier": "常藏",
+      "name": "明影之灯",
+      "clue": "灯芯长寂，灯身无辉。唯其投下之影熠熠生明，照见寻常光芒所不能及之物。",
+      "imagery": {
+        "core_entity": "灯芯无火、灯体不发光，唯独由其投下之影产生照明效果的奇异古老灯具",
+        "core_concept": "光与影的物理关系反转，缺席亦可成为光明载体",
+        "must_include": [
+          "canonical_word本体必须是灯、提灯、灯盏或同类光影照明器物",
+          "体现灯身无光而以影子照亮周围的反常光学性质，且与本局法则一致"
+        ],
+        "examples": ["明影之灯", "照影古灯", "亮影灯盏", "白影提灯", "辉影之灯"],
+        "reject_if": [
+          "本体是灯芯燃烧或灯体自身发光的普通夜灯、提灯",
+          "本体仅能吸收光线制造黑暗，缺乏以影照明的反转意象",
+          "本体是发光生物或抽象的影子概念，缺乏灯具实体"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 3,
+        "required_tags": ["暗"], "forbidden_tags": [], "required_relic_tags": [],
+        "requires_law_active": true, "require_post_law_step": false, "requires_relic": false
+      },
+      "hints": [
+        "需先通过异血融合确立本界法则；此后不限脉型，全长 ≥ 3 即可定型。",
+        "血统需包含【暗】（路径中自然引入影、黑影或暗类节点），本体落脚于以影照明的奇异灯具。"
+      ]
+    },
+    {
+      "id": "UC-04",
+      "tier": "常藏",
+      "name": "不减之果",
+      "clue": "剖其一果，得二果之全；再分其半，亦不损其初。万物于此，未必因分予而有所亏欠。",
+      "imagery": {
+        "core_entity": "被分割后每一部分都自然保持与原果等量完整物质的奇异幻想果实",
+        "core_concept": "分割不遵循物质守恒，分离不必意味着减少",
+        "must_include": [
+          "canonical_word本体必须是果实、奇果或可剖分的植物果实实体",
+          "体现一分为二仍各得其全、分割不损原量的反常物质性质，且与本局法则一致"
+        ],
+        "examples": ["不减之果", "剖全之果", "分盈奇果", "无损之果", "倍全果实"],
+        "reject_if": [
+          "本体是靠吸收养分快速再生、播种繁殖或无限生长的普通植物/果树",
+          "本体是可分割的矿物、器物或抽象数字概念而非果实",
+          "仅是永不腐烂的普通长生果，未体现分割不减"
+        ]
+      },
+      "vein_rules": {
+        "structure": "branch", "distinct_parent_signatures": false, "min_total_len": 3,
+        "required_tags": ["生"], "forbidden_tags": [], "required_relic_tags": [],
+        "requires_law_active": true, "require_post_law_step": false, "requires_relic": false
+      },
+      "hints": [
+        "需先通过异血融合确立本界法则，再从一条词脉的某个词上分枝出去（从永驻种子直接分枝不算）并达到全长 ≥ 3，呼应剖分得全之意。",
+        "血统需包含【生】（来自果实或草木生命类节点），本体落脚于分割后各部分仍保持等量完整的果实。"
+      ]
+    },
+    {
+      "id": "UC-05",
+      "tier": "常藏",
+      "name": "双真之镜",
+      "clue": "一镜之中，所见之物既在，亦不在。两象皆非虚妄，世间竟容得下两个相悖的真实。",
+      "imagery": {
+        "core_entity": "在同一时刻、同一世界同时映照出两个互斥却皆为真实状态的奇异古镜",
+        "core_concept": "局部世界允许互斥命题同时为真",
+        "must_include": [
+          "canonical_word本体必须是镜、古镜、铜镜或同类映照器物",
+          "体现同一事物两种相悖状态同时成立且均为真实的逻辑异常，且与本局法则一致"
+        ],
+        "examples": ["双真之镜", "两实古镜", "悖真之镜", "同真铜镜", "兼在之镜"],
+        "reject_if": [
+          "本体是映照过去未来的时间镜、观测平行世界的异界镜或制造虚假幻象的魔镜",
+          "本体是真假难辨的普通双面镜或棱镜",
+          "本体仅是抽象的逻辑悖论概念，缺乏镜类器物实体"
+        ]
+      },
+      "vein_rules": {
+        "structure": "merge", "distinct_parent_signatures": true, "min_total_len": 3,
+        "required_tags": ["器"], "forbidden_tags": [], "required_relic_tags": [],
+        "requires_law_active": true, "require_post_law_step": false, "requires_relic": false
+      },
+      "hints": [
+        "需由两条异血词脉融合而生，全长 ≥ 3；在完成立律的那次融合上即可直接成镜定型。",
+        "血统需包含【器】（来自律尺、镜类或器物节点），本体落脚于同时映现互斥双重真实的古镜。"
+      ]
+    },
+    {
+      "id": "UC-06",
+      "tier": "深藏",
+      "name": "无背回廊",
+      "clue": "沿内壁而行，未尝越过一门一窗，却已立于墙外。遍寻其身，竟无一处可谓背面。",
+      "imagery": {
+        "core_entity": "内外壁彼此连续、不存在明确内外分隔与背面的反常空间拓扑古老建筑/回廊",
+        "core_concept": "建筑整体遵循异常连续性与空间拓扑秩序",
+        "must_include": [
+          "canonical_word本体必须是回廊、长廊、阶梯建筑或完整空间构筑体",
+          "体现沿同一墙面前行无需穿门越窗即可抵达外部、无内外背面之分的空间拓扑性质，且与本局法则一致"
+        ],
+        "examples": ["无背回廊", "单面长廊", "无界回廊", "同面古廊", "莫比乌斯回廊"],
+        "reject_if": [
+          "本体是单纯错综复杂的普通迷宫、无限大房间或视错觉阶梯画",
+          "本体是依靠传送门或穿墙法术切换位置的机关建筑",
+          "本体是小型纸带、戒环等非建筑类物件"
+        ]
+      },
+      "vein_rules": {
+        "structure": "merge", "distinct_parent_signatures": true, "min_total_len": 5,
+        "required_tags": ["器"], "forbidden_tags": [], "required_relic_tags": [],
+        "requires_law_active": true, "require_post_law_step": true, "requires_relic": false
+      },
+      "hints": [
+        "需由异血融合而来且全长延展至 5，并须在立律那一回合之后再写下末端（不可与立律同一步到位）。",
+        "血统需包含【器】（来自律尺、回廊或建筑器物节点），本体落脚于内外连续无背面的异常空间建筑。"
+      ]
+    },
+    {
+      "id": "UC-07",
+      "tier": "深藏",
+      "name": "无初双星",
+      "clue": "一星因另一星而生，彼星亦因前者而存。遍问诸天之始，竟寻不得第一颗星。",
+      "imagery": {
+        "core_entity": "互为存在前提与诞生之因、没有最初因果起点的奇异双星天体系统",
+        "core_concept": "因果关系允许形成无初始根节点的闭合结构",
+        "must_include": [
+          "canonical_word本体必须是双星、联星或两颗彼此依存的星辰天体系统",
+          "体现两星互为存在之因、无先后起点的闭合因果关系，且与本局法则一致"
+        ],
+        "examples": ["无初双星", "互因双星", "无始联星", "相生双星", "无源双星"],
+        "reject_if": [
+          "本体仅是彼此绕转、引力牵引或交换能量的普通物理双星",
+          "本体依赖时间倒流、轮回重启来解释起源，而非无开端的互因存在",
+          "本体仅为单颗恒星或抽象的因果概念，缺乏双星天体实体"
+        ]
+      },
+      "vein_rules": {
+        "structure": "double_merge", "distinct_parent_signatures": true, "min_total_len": 4,
+        "required_tags": [], "forbidden_tags": [], "required_relic_tags": [],
+        "requires_law_active": true, "require_post_law_step": true, "requires_relic": false
+      },
+      "hints": [
+        "需统筹多条词脉完成两次异血融合，第二次在立律那一回合之后完成，且全长 ≥ 4。",
+        "对具体脉性标签无硬性要求；重点在于贴合本局法则，令本体落脚于互为存在之因、无最初起点的双星系统。"
+      ]
+    },
+    {
+      "id": "UC-08",
+      "tier": "传世",
+      "name": "万象律核",
+      "clue": "有物自他界而来，旧形尽易，犹存一理。万象因之各得其形，而陌生天地亦有了自己的尺度。",
+      "imagery": {
+        "core_entity": "由异世界遗痕在陌生法则下重铸而成、凝聚异界本质与新秩序尺度的古老多面体法则结晶/几何核心",
+        "core_concept": "法则可以改变，来自他界的本质仍可在新秩序下自洽延续",
+        "must_include": [
+          "canonical_word本体必须是结晶、晶核、多面体核心或法则晶体类实体",
+          "体现承接异界旧物本质、在陌生法则下蜕变自洽并赋予尺度的意象，且与本局法则一致"
+        ],
+        "examples": ["万象律核", "异律晶核", "他界律晶", "新序多面晶", "自洽律核"],
+        "reject_if": [
+          "本体是记录全部定律或可任意篡改宇宙的全能神器",
+          "本体仅是普通装饰宝石、原矿或单纯保存旧忆的纪念物",
+          "本体是抽象的宇宙定律概念，缺乏实体结晶或几何核心"
+        ]
+      },
+      "vein_rules": {
+        "structure": "any", "distinct_parent_signatures": false, "min_total_len": 4,
+        "required_tags": [], "forbidden_tags": [], "required_relic_tags": [],
+        "requires_law_active": true, "require_post_law_step": true, "requires_relic": true
+      },
+      "hints": [
+        "需取种开局（任意已封瓶的旧造物）；先完成异血融合立律，再于立律那一回合之后写下末端，全长 ≥ 4（不限脉型）。",
+        "对遗痕标签与本界脉性标签均无硬性限制；本体须为承载异界本质、在陌生法则下重铸而成的法则结晶或几何核心。"
+      ]
+    }
+  ]
+}
