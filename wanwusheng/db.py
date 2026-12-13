@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS near_misses (
     world_id INTEGER NOT NULL,
     codex_id TEXT NOT NULL,
     creation_id INTEGER NOT NULL,
-    hint_pref INTEGER                -- 这次擦肩优先揭第几条确切提示（0 结构与深浅，1 血统）；旧记录为空，按 0 算
+    hint_pref INTEGER                -- 这次擦肩优先揭第几条确切提示（讲到缺口最多的那条）；旧记录为空，按 0 算
 );
 CREATE TABLE IF NOT EXISTS action_logs (
     id INTEGER PRIMARY KEY,
@@ -122,6 +122,72 @@ def default_db_path():
     return os.path.join(os.path.expanduser("~/.wanwusheng"), safe + ".sqlite")
 
 
+# 存档版本（PRAGMA user_version）。每加一批列就加一，并在 MIGRATIONS 里写上要补的列。
+SCHEMA_VERSION = 2
+MIGRATIONS = (
+    ("nodes", "mutation", "TEXT"),                       # 第二章：自动蜕变节点记它的蜕变型
+    ("veins", "stall_count", "INTEGER NOT NULL DEFAULT 0"),           # 第三章：搁置回合数
+    ("veins", "faded_node_ids_json", "TEXT NOT NULL DEFAULT '[]'"),   # 第三章：这条脉忘掉的节点
+    ("worlds", "world_law", "TEXT"),                     # 第四章：法则坍缩
+    ("worlds", "law_turn", "INTEGER"),
+    ("worlds", "law_meta_json", "TEXT"),
+    ("worlds", "seal_seq", "INTEGER"),                   # 封瓶先后
+    ("near_misses", "hint_index", "INTEGER"),            # 封瓶时定下揭的是第几条；-1 是没揭
+    ("near_misses", "hint_pref", "INTEGER"),             # 封瓶后先揭哪一条
+)
+
+
+def _columns(conn, table):
+    return {r[1] for r in conn.execute("PRAGMA table_info(%s)" % table)}
+
+
+def _missing(conn):
+    return [(t, c, k) for t, c, k in MIGRATIONS if c not in _columns(conn, t)]
+
+
+def _backup(conn, path, version):
+    """迁移前留一份一致的副本：<库>.bak-v<旧版本>。已经有同名副本就不覆盖。"""
+    target = "%s.bak-v%d" % (path, version)
+    if os.path.exists(target):
+        return
+    dst = sqlite3.connect(target)
+    try:
+        conn.backup(dst)
+    finally:
+        dst.close()
+
+
+def migrate(conn, path=None):
+    """把旧存档补到当前版本。在一个写事务里加锁、重查、补列、写版本号；中途出错整批回滚。
+    两个进程同时打开同一个旧库时，后拿到锁的那个会看到已经补好，什么也不做。"""
+    if conn.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION and not _missing(conn):
+        return
+    if conn.in_transaction:
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        todo = _missing(conn)
+        if todo and path and path != ":memory:" and conn.execute("SELECT COUNT(*) FROM worlds").fetchone()[0]:
+            conn.commit()                              # 备份要在事务外做；做完再重新加锁、重查
+            _backup(conn, path, version)
+            conn.execute("BEGIN IMMEDIATE")
+            todo = _missing(conn)
+        for table, column, kind in todo:
+            conn.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, kind))
+            if (table, column) == ("worlds", "seal_seq"):    # 旧存档：已封的瓶子按封瓶时间补上序号
+                for i, (wid,) in enumerate(conn.execute(
+                        "SELECT id FROM worlds WHERE status='sealed' ORDER BY sealed_at, id").fetchall(), 1):
+                    conn.execute("UPDATE worlds SET seal_seq=? WHERE id=?", (i, wid))
+        if _missing(conn):
+            raise sqlite3.DatabaseError("存档迁移后仍缺列：%s" % _missing(conn))
+        conn.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+
+
 def connect(path):
     if path != ":memory:":
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -129,22 +195,8 @@ def connect(path):
     conn.row_factory = sqlite3.Row
     if path != ":memory:":
         # WAL：MCP 写库时，观察前端的只读轮询不会被锁住。这个设置会留在库文件里。
-        conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
-    if "mutation" not in {r[1] for r in conn.execute("PRAGMA table_info(nodes)")}:
-        conn.execute("ALTER TABLE nodes ADD COLUMN mutation TEXT")   # 第二章：自动蜕变节点记它的蜕变型
-    have = {r[1] for r in conn.execute("PRAGMA table_info(worlds)")}
-    for column, kind in (("world_law", "TEXT"), ("law_turn", "INTEGER"), ("law_meta_json", "TEXT"), ("seal_seq", "INTEGER")):
-        if column not in have:
-            conn.execute("ALTER TABLE worlds ADD COLUMN %s %s" % (column, kind))     # 第四章：法则坍缩；封瓶先后
-            if column == "seal_seq":           # 旧存档：已封的瓶子按封瓶时间补上序号
-                for i, (wid,) in enumerate(conn.execute(
-                        "SELECT id FROM worlds WHERE status='sealed' ORDER BY sealed_at, id").fetchall(), 1):
-                    conn.execute("UPDATE worlds SET seal_seq=? WHERE id=?", (i, wid))
-    if "hint_index" not in {r[1] for r in conn.execute("PRAGMA table_info(near_misses)")}:
-        conn.execute("ALTER TABLE near_misses ADD COLUMN hint_index INTEGER")   # 封瓶时定下揭的是第几条；-1 是没揭
-    if "hint_pref" not in {r[1] for r in conn.execute("PRAGMA table_info(near_misses)")}:
-        conn.execute("ALTER TABLE near_misses ADD COLUMN hint_pref INTEGER")   # 封瓶后先揭玩家当时缺的那一条
-    conn.commit()
+    migrate(conn, path)
     return conn

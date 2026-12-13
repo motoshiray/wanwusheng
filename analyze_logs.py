@@ -47,6 +47,8 @@ def analyze(path):
                 idle += 1
                 blocked[detail.get("kind") or "idle"] += 1
                 examples.append("T%d 空转「%s」" % (log["turn"], params.get("new_word")))
+            elif log["action"] in ("SOLIDIFY", "SEAL") and status in ("ok", "sealed", "incomplete"):
+                total["solidify" if log["action"] == "SOLIDIFY" else "seal"] += 1
             elif status == "ok" and "tags" in detail:
                 grows += 1
                 cache_hits += int(bool(log["judge_cache_hit"]))
@@ -110,6 +112,9 @@ def show(rep):
         print("  合计：尝试 %d 次，被拦 %d 次（%.0f%%），空转 %d 回合，前置条件失败 %d 次" % (
             t["attempts"], t.get("blocked", 0), 100.0 * t.get("blocked", 0) / t["attempts"], t.get("idle", 0),
             t.get("precondition", 0)))
+        print("  定型 %d 次，封瓶 %d 次。以上都是玩家的动作次数，不等于裁判模型的调用次数："
+              "缓存命中仍要补写一次观察，定型、封瓶、立律、蜕变另有调用；裁判的技术故障整步回滚，不进日志。" % (
+                  t.get("solidify", 0), t.get("seal", 0)))
     sizes = rep["tags_per_word"]
     if sizes:
         n = sum(sizes.values())

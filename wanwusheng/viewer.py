@@ -8,10 +8,10 @@ MCP 那边写库时这里照常能读。
 """
 
 import glob
+import hashlib
 import json
 import mimetypes
 import os
-import time
 import sqlite3
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from .engine import CONFIG, Engine, load_chapters
 
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "viewer")
+HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(ROOT, "static")
 ASSET_DIR = os.path.join(ROOT, "assets")
 SAVE_DIR = os.path.expanduser("~/.wanwusheng")
@@ -34,10 +35,15 @@ class NotFound(Exception):
 
 
 # ------------------------------------------------------------------ 存档定位
+def _touched(path):
+    """存档最后一次写入的时间：WAL 模式下新写的东西先进 -wal 文件，主库的修改时间不一定动。"""
+    return max(os.path.getmtime(p) for p in (path, path + "-wal") if os.path.exists(p))
+
+
 def list_players():
     names = []
     for path in glob.glob(os.path.join(SAVE_DIR, "*.sqlite")):
-        names.append((os.path.getmtime(path), os.path.basename(path)[:-len(".sqlite")]))
+        names.append((_touched(path), os.path.basename(path)[:-len(".sqlite")]))
     return [n for _, n in sorted(names, reverse=True)]
 
 
@@ -45,8 +51,11 @@ def resolve_db(player=None):
     """返回 (玩家名, 库路径)。没有任何存档时路径为 None。"""
     if player:
         safe = "".join(c for c in player if c.isalnum() or c in "-_")
+        if safe != player:             # 不悄悄改名：两个不同的名字不能落到同一个存档上
+            raise NotFound("玩家名只能用字母、数字、- 和 _")
         path = os.path.join(SAVE_DIR, safe + ".sqlite")
-        if not os.path.exists(path):
+        root = os.path.realpath(SAVE_DIR)
+        if not os.path.exists(path) or os.path.dirname(os.path.realpath(path)) != root:
             raise NotFound("没有玩家「%s」的存档" % player)
         return safe, path
     if os.environ.get("WWS_DB"):
@@ -141,7 +150,6 @@ def world_dag(r, world_id):
         by_id[n["id"]] = item
     creations = {c["vein_id"]: c for c in r._q("SELECT * FROM creations WHERE world_id=?", world_id)}
     rows = r._nodes(world_id)
-    tips = {v["label"]: v["tip_node_id"] for v in r._q("SELECT label, tip_node_id FROM veins WHERE world_id=?", world_id)}
     veins = []
     for v in r._q("SELECT * FROM veins WHERE world_id=? ORDER BY label", world_id):
         c = creations.get(v["id"])
@@ -152,6 +160,10 @@ def world_dag(r, world_id):
                           "turn": c["created_turn"], "discovery": c["discovery_type"],
                           "lingering": bool(c["is_lingering"])}})
     events = []
+    fade_at = _fade_turns(r, world_id, rows)
+    for nid, turns in fade_at.items():
+        if nid in by_id:
+            by_id[nid].update(turns)
     for log in r._q("SELECT * FROM action_logs WHERE world_id=? ORDER BY id", world_id):
         d = json.loads(log["detail_json"] or "null") or {}
         params = json.loads(log["params_json"] or "null") or {}
@@ -159,19 +171,15 @@ def world_dag(r, world_id):
         if status == "precondition":      # 没发生任何事，只是统计用的记录
             continue
         if log["action"] == "MUTATION":   # 第二章：回合末时间自己动了一下
-            node = next((n for n in nodes if n["mutation"] and n["word"] == d.get("new_word") and n["turn"] == log["turn"]), None)
+            node = by_id.get(d.get("node_id")) or next(
+                (n for n in nodes if n["mutation"] and n["word"] == d.get("new_word") and n["turn"] == log["turn"]), None)
             events.append({"turn": log["turn"], "attempt": 1, "action": "mutation", "status": status, "ok": True,
                            "note": None, "mtype": d.get("type"), "skipped": bool(d.get("skipped")),
                            "word": d.get("new_word"), "from": [d["from"]] if d.get("from") else [], "tags": d.get("tags"),
                            "feedback": d.get("feedback"), "vein": d.get("vein_id"), "visual": d.get("visual_tags"),
                            "node": node["id"] if node else None})
             continue
-        if log["action"] == "FADE":       # 第三章：回合末，一条被搁置的脉忘了一个词
-            label = int(str(d.get("vein_id") or "#0").lstrip("#") or 0)
-            hit = next((i for i in sorted(r._ancestors(rows, tips[label])) if rows[i]["word"] == d.get("word")), None) \
-                if label in tips else None
-            if hit and not by_id[hit].get("faded_turn"):
-                by_id[hit]["faded_turn"] = log["turn"]      # 不给事件挂 node：词脉图靠它认节点归哪条脉
+        if log["action"] == "FADE":       # 第三章：回合末，一条被搁置的脉忘了一个词（褪色画在哪见 _fade_turns）
             events.append({"turn": log["turn"], "attempt": 1, "action": "fade", "status": status, "ok": True,
                            "note": None, "word": d.get("word"), "tags": d.get("tags"), "vein": d.get("vein_id"),
                            "lost": d.get("lost_tags") or [], "total_len": d.get("total_len")})
@@ -180,7 +188,8 @@ def world_dag(r, world_id):
         ev = {"turn": log["turn"], "attempt": log["attempt_no"], "action": KIND.get(log["action"], "other"),
               "status": status, "note": log["note"] if ok else None, "ok": ok}
         if status == "ok" and "new_word" in d:
-            node = next((n for n in nodes if n["word"] == d["new_word"] and n["turn"] == log["turn"]), None)
+            node = by_id.get(d.get("node_id")) or next(
+                (n for n in nodes if not n["mutation"] and n["word"] == d["new_word"] and n["turn"] == log["turn"]), None)
             ev.update(word=d["new_word"], tags=d.get("tags"), feedback=d.get("feedback"), vein=d.get("vein_id"),
                       visual=d.get("visual_tags"), resonance=bool(d.get("codex_resonance")), law=d.get("law"),
                       node=node["id"] if node else None,
@@ -194,6 +203,43 @@ def world_dag(r, world_id):
             ev.update(word=params.get("new_word"), reason=d.get("reason"), kind=d.get("kind") or status)
         events.append(ev)
     return {"nodes": nodes, "veins": veins, "events": events}
+
+
+def _fade_turns(r, world_id, rows):
+    """第三章的褪色是各脉各自的事。返回 {节点 id: {"faded_turn": 回合, "faded_in": {"#脉": 回合}}}：
+    faded_in 是哪几条脉在第几回合忘了它；只有还记着它的脉都忘了，才有 faded_turn（整个世界都忘了，词脉图上整个画淡）。
+    「还记着它的脉」：路径上有它的所有脉，融合掉的那几条除外（它们的记忆已经并进融合出来的新脉）。
+    新脉开出来时就继承来路上的遗忘，算在它诞生的那一回合。旧日志没记节点 id，按词在那条脉忘掉的节点里认。"""
+    veins = r._q("SELECT * FROM veins WHERE world_id=? ORDER BY label", world_id)
+    if not veins or "faded_node_ids_json" not in veins[0].keys():
+        return {}
+    by_label = {v["label"]: v for v in veins}
+    anc = {v["label"]: r._ancestors(rows, v["tip_node_id"]) for v in veins}
+    forgot = {v["label"]: set(json.loads(v["faded_node_ids_json"] or "[]")) & anc[v["label"]] for v in veins}
+    when = {}                                            # (脉, 节点) → 回合
+    for log in r._q("SELECT turn, detail_json FROM action_logs WHERE world_id=? AND action='FADE' ORDER BY id", world_id):
+        d = json.loads(log["detail_json"] or "null") or {}
+        label = int(str(d.get("vein_id") or "#0").lstrip("#") or 0)
+        if label not in by_label:
+            continue
+        nid = d.get("node_id")
+        if nid is None:
+            cand = sorted((i for i in forgot[label] if rows[i]["word"] == d.get("word") and (label, i) not in when),
+                          key=lambda i: (rows[i]["created_turn"], i))
+            nid = cand[0] if cand else None
+        if nid is not None:
+            when.setdefault((label, nid), log["turn"])
+    out = {}
+    for nid in set().union(*forgot.values()):
+        holders = [v["label"] for v in veins if nid in anc[v["label"]] and v["status"] != "merged"]
+        faded_in = {"#%d" % l: when.get((l, nid), by_label[l]["created_turn"]) for l in holders if nid in forgot[l]}
+        if not faded_in:
+            continue
+        item = {"faded_in": faded_in}
+        if len(faded_in) == len(holders):
+            item["faded_turn"] = max(faded_in.values())
+        out[nid] = item
+    return out
 
 
 def bottle_card(r, w, manifest):
@@ -267,17 +313,16 @@ def api_bottle(r, manifest, world_id):
 
 
 # ------------------------------------------------------------------ HTTP
-SERVER_STARTED = int(time.time())
-
-
 def build_id():
-    """前端的版本：服务启动时间 + 页面脚本与素材清单的最新修改时间。变了，开着的页面就自己重新加载。"""
-    newest = 0
-    for folder in (STATIC_DIR, ASSET_DIR):
-        for name in os.listdir(folder):
-            if name.endswith((".js", ".css", ".html", ".json")):
-                newest = max(newest, int(os.path.getmtime(os.path.join(folder, name))))
-    return "%d-%d" % (SERVER_STARTED, newest)
+    """前端的版本：页面脚本、样式、素材清单和服务端代码的指纹（文件名、大小、纳秒级修改时间）。
+    任何一个变了，开着的页面就自己重新加载；只是重启服务、内容没变，就不打断正在看的页面。存档变化不算。"""
+    h = hashlib.sha1()
+    for folder, exts in ((STATIC_DIR, (".js", ".css", ".html")), (ASSET_DIR, (".json",)), (HERE, (".py",))):
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(exts):
+                st = os.stat(os.path.join(folder, name))
+                h.update(("%s|%d|%d;" % (name, st.st_size, st.st_mtime_ns)).encode())
+    return h.hexdigest()[:12]
 
 
 def route_api(path, query):

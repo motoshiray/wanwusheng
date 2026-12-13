@@ -70,19 +70,32 @@ const WINDOWS = {
   garden_of_time: { cx: 0.495, cy: 0.61, rx: 0.395, ry: 0.32 },
   unwritten_cosmos: { cx: 0.495, cy: 0.61, rx: 0.365, ry: 0.325 },
 };
+// 用到哪张底景才载哪张；载失败的过一会儿可以重试，不会一直记着坏图。
 const IMAGES = new Map();
 function image(url) {
-  if (!IMAGES.has(url)) { const im = new Image(); im.decoding = "async"; im.src = url; IMAGES.set(url, im); }
+  if (!url) return null;
+  if (!IMAGES.has(url)) {
+    const im = new Image(); im.decoding = "async";
+    im.onload = () => { for (const j of jars) j.dirty = true; };
+    im.onerror = () => setTimeout(() => IMAGES.delete(url), 5000);
+    im.src = url; IMAGES.set(url, im);
+  }
   const im = IMAGES.get(url);
   return im.complete && im.naturalWidth ? im : null;
 }
 const FADE = 1.4;                        // 换底景时交叉淡入淡出的秒数
+// 用户要求减少动效：不放微粒飘动、呼吸、淡入淡出和生长动画，画面只在内容变化时重画一次。
+const REDUCED = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
 const jars = new Set();
 let looping = false;
 function loop(now) {
   if (!jars.size) { looping = false; return; }
-  for (const jar of jars) if (jar.visible && now - jar.last > 40) { jar.draw(now / 1000); jar.last = now; }
+  for (const jar of jars) {
+    if (!jar.visible) continue;
+    if (REDUCED.matches) { if (jar.dirty) { jar.draw(0); jar.dirty = false; } }
+    else if (now - jar.last > 40) { jar.draw(now / 1000); jar.last = now; }
+  }
   requestAnimationFrame(loop);
 }
 
@@ -97,6 +110,7 @@ export class Jar {
     this.visual = { ...DEFAULT_VISUAL };
     this.last = 0;
     this.visible = true;
+    this.dirty = true;
     host.className = "jar-host jar" + (variant ? " jar-" + variant : "");
     host.innerHTML = `<canvas class="jar-scene" width="520" height="520"></canvas>` +
       `<img class="jar-glass" src="${bottle}" alt="" draggable="false">`;
@@ -104,11 +118,10 @@ export class Jar {
     if (this.plates || story) {          // 画的是一张照片级的图、或要写小签上的字：画布按显示尺寸给足像素，免得发糊
       const px = Math.round((host.clientWidth || 360) * (window.devicePixelRatio || 1));
       this.canvas.width = this.canvas.height = Math.max(520, Math.min(1400, px));
-      for (const url of Object.values(this.plates || {})) image(url);     // 先把这一章的底景都载进来
     }
     this.ctx = this.canvas.getContext("2d");
     this.build();
-    this.observer = new IntersectionObserver((es) => { this.visible = es[0].isIntersecting; });
+    this.observer = new IntersectionObserver((es) => { this.visible = es[0].isIntersecting; this.dirty = true; });
     this.observer.observe(host);
     jars.add(this);
     if (!looping) { looping = true; requestAnimationFrame(loop); }
@@ -120,7 +133,8 @@ export class Jar {
     if (JSON.stringify(next) === JSON.stringify(this.visual)) return;
     this.visual = next;
     this.build();
-    if (this.plates) return;              // 底景模式自己做交叉淡入淡出
+    this.dirty = true;
+    if (this.plates || REDUCED.matches) return;              // 底景模式自己做交叉淡入淡出
     this.canvas.classList.remove("jar-fade");
     void this.canvas.offsetWidth;          // 重新触发淡入
     this.canvas.classList.add("jar-fade");
@@ -167,6 +181,7 @@ export class Jar {
   // ---------------------------------------------------------------- 这一局长出来的东西
   // story: { nodes, veins, law, upto }，nodes/veins 来自 /api 的 dag。animate 为真时，和上一次相比新出现的东西会放一段小动画。
   setStory(story, { animate = false } = {}) {
+    this.dirty = true;
     if (!story) { this.story = null; return; }
     const upto = story.upto ?? Infinity;
     const nodes = story.nodes.filter((n) => n.turn <= upto);
@@ -176,7 +191,7 @@ export class Jar {
     const fadedIds = new Set(nodes.filter((n) => n.faded_turn && n.faded_turn <= upto).map((n) => n.id));
     const prev = this.story;
     this.story = { nodes, law, tags, faded: fadedIds, pos: this.layout(nodes) };
-    if (!animate || !prev) return;
+    if (!animate || !prev || REDUCED.matches) return;
     const now = performance.now() / 1000, had = new Set(prev.nodes.map((n) => n.id));
     let delay = 0;
     for (const n of nodes) {
@@ -264,7 +279,8 @@ export class Jar {
       else { ctx.fillStyle = `rgba(${gold ? GOLD : LIGHT},0.95)`; ctx.fill(); }
     }
     // 造物小签：从末端垂下一根细线，挂一枚小签
-    const font = (k) => `${Math.round(S * k)}px "Noto Serif SC","Songti SC","STSong",serif`;
+    const font = (k) => `${Math.round(S * k)}px "Noto Serif SC","Source Han Serif SC","Noto Serif CJK SC","Songti SC","STSong",` +
+      `"SimSun","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",serif`;
     for (const tg of st.tags) {
       if (!st.pos.has(tg.tip)) continue;
       const anim = this.anims.find((a) => a.kind === "tag" && a.node === tg.tip);
@@ -354,17 +370,18 @@ export class Jar {
   }
 
   // 底景：铺满窗口的那张图，不罩白、不调灰；换地貌时旧图淡出、新图淡入。图还没载好就退回程序画的景。
+  // 新图还没载好时，接着画旧图，等新图到了再淡过去。
   drawPlate(t, S) {
     const url = this.plateUrl();
-    if (url !== this.plate) {
+    if (url !== this.plate && image(url)) {
       this.prevPlate = this.plate && image(this.plate) ? this.plate : null;
       this.plate = url; this.fadeFrom = t;
     }
-    const now = image(url);
+    const now = image(this.plate);
     if (!now) return false;
     const { ctx } = this, w = this.window;
     const side = 2.08 * Math.max(w.rx, w.ry) * S, x = w.cx * S - side / 2, y = w.cy * S - side / 2;
-    const k = this.prevPlate ? Math.min(1, (t - this.fadeFrom) / FADE) : 1;
+    const k = this.prevPlate && !REDUCED.matches ? Math.min(1, (t - this.fadeFrom) / FADE) : 1;
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, S, S);
     if (k < 1) { ctx.globalAlpha = 1; ctx.drawImage(image(this.prevPlate), x, y, side, side); }
     else this.prevPlate = null;

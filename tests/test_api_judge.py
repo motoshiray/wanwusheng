@@ -33,6 +33,8 @@ def fake_sdk(reply=None, raises=None, stop_reason="end_turn"):
         setattr(sdk, name, type(name, (APIStatusError,), {}))
     sdk.APIStatusError = APIStatusError
     sdk.APIConnectionError = type("APIConnectionError", (Exception,), {})
+    sdk.APITimeoutError = type("APITimeoutError", (sdk.APIConnectionError,), {})
+    sdk.client_kwargs = []
 
     class Messages:
         def create(self, **kwargs):
@@ -48,7 +50,8 @@ def fake_sdk(reply=None, raises=None, stop_reason="end_turn"):
             return super().create(_beta=True, **kwargs)
 
     class Anthropic:
-        def __init__(self):
+        def __init__(self, **kwargs):
+            sdk.client_kwargs.append(kwargs)
             self.messages = Messages()
             self.beta = types.SimpleNamespace(messages=BetaMessages())
 
@@ -74,6 +77,7 @@ class ApiJudgeTest(unittest.TestCase):
         call = sdk.calls[0]
         self.assertEqual(set(call), {"model", "max_tokens", "system", "messages", "output_config"})
         self.assertEqual((call["model"], call["output_config"]["effort"]), ("claude-haiku-5-5", "low"))
+        self.assertEqual(sdk.client_kwargs[-1], {"timeout": 90.0, "max_retries": 2})      # 时限 90 秒，网络层重试两次
         fmt = call["output_config"]["format"]
         self.assertEqual(fmt["type"], "json_schema")
         self.assertEqual(fmt["schema"]["properties"]["tags"]["items"]["enum"], judge_mod.TAGS)

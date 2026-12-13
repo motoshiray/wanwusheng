@@ -76,7 +76,7 @@ RULES["fade_on_stall"] = {
     "title": "久置则忘", "semantic_ban": None,
     "text": "这片海会忘事。每条活跃词脉各自记着自己被搁置了几回合：一个回合里它没有被接词、也没有被用作分枝源，"
             "回合末搁置数加一；被照看到就归零，刚分枝或融合出来的新脉从零起。定型别的脉、空转的回合，同样算搁置；"
-            "从永驻种子分枝不算照看任何一条脉。"
+            "从永驻种子分枝不算照看任何一条脉；从几条脉共用的词上分枝，要用 vein_id 指明从哪条脉分出来，只照看那一条。"
             "搁置满 {limit} 回合，它来路上最早写下、还没褪色的那个词就会褪色，然后重新计数。种子和末端不会褪色，只剩它们时无可再忘。"
             "褪色的词还留在路径上（写作〔词〕），但不再算进这条脉的血统和全长，也不能再作分枝源；新生数不变。所以忘得多了，全长可能掉回定型门槛以下。"
             "遗忘是各脉各自的事：同一个词，这条脉忘了，另一条共用它的脉还记得。分枝和融合出来的新脉，会继承来路上已有的遗忘。"
@@ -233,6 +233,34 @@ def vein_rule_gaps(rules, info):
     return gaps
 
 
+_GAP_WORDS = {
+    "structure": ("单脉", "融合", "分枝", "交汇", "脉型", "长法"), "distinct": ("异血",), "parents": ("父脉",),
+    "length": ("全长",), "law": ("立律", "法则"), "post_law": ("立律那一回合之后", "立律之后"),
+    "relic": ("遗痕", "取种"), "faded_min": ("褪色",), "faded_max": ("褪色",),
+    "mutations": ("蜕变",), "mutation_kind": ("蜕变",), "mutation_ban": ("蜕变",),
+}
+
+
+def hint_pref(entry, info):
+    """擦肩之后，封瓶时先揭哪一条确切提示：挑讲到这次缺口最多的那一条（同分取靠前的）。
+    血统缺口按提示里点到的标签认：缺的标签、或混进来的禁忌标签出现在哪条提示里，就是哪条在讲它。"""
+    rules, hints = entry["vein_rules"], entry.get("hints") or []
+    gaps = {kind for kind, _ in vein_rule_gaps(rules, info)}
+    blood = set(info["active_tags"]) | set(info["relic_tags"])
+    missing = set(rules.get("required_tags", [])) - blood
+    banned = set(rules.get("forbidden_tags", [])) & blood
+
+    def score(text):
+        s = sum(1 for kind in gaps if any(word in text for word in _GAP_WORDS.get(kind, ())))
+        if "required" in gaps and any("【%s】" % t in text for t in missing):
+            s += 2
+        if "forbidden" in gaps and any("【%s】" % t in text for t in banned):
+            s += 2
+        return s
+    scores = [score(h) for h in hints]
+    return max(range(len(hints)), key=lambda i: (scores[i], -i)) if hints else 0
+
+
 class Engine:
     def __init__(self, db_path, judge, config=None, rng=None):
         self.db_path = db_path
@@ -311,15 +339,22 @@ class Engine:
             stack += [nodes[nid]["parent_a_id"], nodes[nid]["parent_b_id"]]
         return seen
 
-    def _path_text(self, nodes, nid, faded=()):
-        """faded：这条脉已经褪色的节点，写作〔词〕。"""
+    def _path_text(self, nodes, nid, faded=(), shown=None):
+        """faded：这条脉已经褪色的节点，写作〔词〕。
+        融合处两边共用的祖段只写一遍：第二条来路走到前面已经写过的词就停，只留那个词作接头，
+        比如（海 → 甲 → 乙 → 丁 ⊕ 乙 → 丙）→ 戊。反复分枝又融合时，路径不会成倍变长。"""
+        shown = set() if shown is None else shown
         n = nodes[nid]
         word = "〔%s〕" % n["word"] if nid in faded else n["word"]
+        if nid in shown:
+            return word
+        shown.add(nid)
         if n["parent_b_id"] is not None:
-            return "（%s ⊕ %s）→ %s" % (self._path_text(nodes, n["parent_a_id"], faded),
-                                        self._path_text(nodes, n["parent_b_id"], faded), word)
+            a = self._path_text(nodes, n["parent_a_id"], faded, shown)
+            b = self._path_text(nodes, n["parent_b_id"], faded, shown)
+            return "（%s ⊕ %s）→ %s" % (a, b, word)
         if n["parent_a_id"] is not None:
-            return "%s → %s" % (self._path_text(nodes, n["parent_a_id"], faded), word)
+            return "%s → %s" % (self._path_text(nodes, n["parent_a_id"], faded, shown), word)
         return word
 
     @staticmethod
@@ -464,7 +499,7 @@ class Engine:
                      "tags": json.loads(nodes[target]["tags_json"]),
                      "lost_tags": [t for t in before["active_tags"] if t not in kept],
                      "total_len": self._live_len(nodes, v["tip_node_id"], faded), "after": limit}
-            self._log(w, "FADE", {}, None, "ok", event)
+            self._log(w, "FADE", {}, None, "ok", dict(event, node_id=target))   # 节点 id 只进日志：观察端靠它认是哪一个
             events.append(event)
         return events or None
 
@@ -513,7 +548,7 @@ class Engine:
                 break
         if not got:                              # 两次都不行：用备用词，并如实记下
             fallback = True
-            word = next((x for x in MUTATION_FALLBACK[step["type"]] if x not in taken), step["type"])
+            word = next(x for x in self._fallback_words(step["type"]) if x not in taken)
             got = {"word": word, "feedback": "时间在「%s」上落了一笔。" % tip["word"], "visual_tags": None}
         nid = self.conn.execute(
             "INSERT INTO nodes(world_id,word,tags_json,parent_a_id,depth,merge_depth,feedback,visual_json,created_turn,"
@@ -526,8 +561,18 @@ class Engine:
                  "tags": step["tags"], "feedback": got["feedback"], "visual_tags": got["visual_tags"]}
         if fallback and not self.self_play:
             event["fallback"] = True
-        self._log(w, "MUTATION", {}, None, "ok", event)
+        self._log(w, "MUTATION", {}, None, "ok", dict(event, node_id=nid))
         return event
+
+    @staticmethod
+    def _fallback_words(kind):
+        """备用蜕变词：先用手写的几个，再用型名，再用「型名·二」「型名·三」……总能找到路径上没有的。"""
+        yield from MUTATION_FALLBACK.get(kind, [])
+        yield kind
+        n = 2
+        while True:
+            yield "%s·%s" % (kind, "二三四五六七八九"[n - 2] if n < 10 else n)
+            n += 1
 
     def _active_veins(self, world_id):
         return self._q("SELECT * FROM veins WHERE world_id=? AND status='active' ORDER BY label", world_id)
@@ -555,7 +600,7 @@ class Engine:
 
     def _hint_order(self, codex_id):
         """这一页已经揭开的确切提示：[(擦肩记录 id, 提示下标)]，按揭开的先后。
-        每次擦肩优先揭它当时缺的那一类（只差血统标签时先揭讲血统的那条，否则先揭讲长法的那条）；
+        每次擦肩优先揭讲到它当时缺口最多的那一条（见 hint_pref）；
         那一条已经揭过，就揭剩下的。旧存档没有记优先项，一律按从头往后揭。"""
         entry = self._codex_entry(codex_id)
         total = min(self.cfg["hints_per_entry"], len(entry.get("hints", [])))
@@ -1029,6 +1074,9 @@ class Engine:
                 if not found:
                     raise Precondition("bad_source", "活跃词脉的路径上没有「%s」这个词" % word)
                 if len(found) > 1:
+                    if len(pool) == 1:     # 同一条（融合出来的）脉上就有两个同名词：只能按节点 id 指定
+                        raise Precondition("bad_source", "这条脉上有不止一个「%s」，请用 get_world_state 查到节点 id，"
+                                                         "改用 source_id 指定" % word)
                     raise Precondition("bad_source", "有不止一个「%s」，请加 vein_id 指明是哪条脉上的" % word)
                 src = found[0]
             elif source_type == "node":
@@ -1052,6 +1100,11 @@ class Engine:
                     if any(src in i["faded_ids"] for i in pool):
                         raise Precondition("faded_source", "「%s」已经从词脉的来路上褪色了，不能再作分枝源" % nodes[src]["word"])
                     raise Precondition("bad_source", "指定的词脉上没有「%s」这个节点" % nodes[src]["word"])
+                if len(holders) > 1 and self._chapter(w).get("rule_id") == "fade_on_stall":
+                    # 遗忘之海：一次分枝只照看一条源脉，新枝也只继承那一条的来路。
+                    raise Precondition("ambiguous_source", "「%s」同时在 %s 上，请加 vein_id 指明从哪条脉分出来"
+                                       "（那条脉算被照看，新枝继承它的遗忘）" % (
+                                           nodes[src]["word"], "、".join("#%d" % i["label"] for i in holders)))
                 touched = {i["vein_row_id"] for i in holders}
                 gone = set().union(*[i["faded_ids"] & lineage for i in holders])
             parent_ids, base_len = [src], self._live_len(nodes, src, gone)
@@ -1149,7 +1202,7 @@ class Engine:
                         detail["law_missed"] = True
                 detail["codex_resonance"] = self._resonance(w, vein_row)
                 detail["kinship"] = "异血" if meta["distinct"] else "近亲"
-        self._log(w, action, params, note, "ok", detail, cache_hit, res)
+        self._log(w, action, params, note, "ok", dict(detail, node_id=nid), cache_hit, res)
         self._spend_turn(w, touched)
         if detail.get("codex_resonance") and vein_row and not self._one(
                 "SELECT resonance_codex_id FROM veins WHERE id=?", vein_row)[0]:
@@ -1260,17 +1313,19 @@ class Engine:
             else:  # 擦肩：只认「意象中、脉象差」
                 ok_ids = {e["id"] for e in vein_ok}
                 brushed = self._by_priority([e for e in locked if e["id"] in ids and e["id"] not in ok_ids])
-                if brushed:
-                    # 当下就给一句方向性的提示：按这次的造物现算，只说差在哪一类。每次擦肩都给，不设上限。
-                    gaps = vein_rule_gaps(brushed[0]["vein_rules"], info)
-                    nudge = {"codex_id": brushed[0]["id"], "clue": brushed[0]["clue"], "kind": gaps[0][0],
-                             "text": "".join(text for _, text in gaps), "count": len(gaps), "other_gaps": 0}
                 for e in brushed:
                     here = self._one("SELECT COUNT(*) FROM near_misses WHERE world_id=? AND codex_id=?",
                                      wid, e["id"])[0]
                     if not here and self._hints_committed(e["id"]) < min(self.cfg["hints_per_entry"], len(e["hints"])):
                         near = e
                         break
+                if brushed:
+                    # 当下就给一句方向性的提示：按这次的造物现算，只说差在哪一类。每次擦肩都给，不设上限。
+                    # 封瓶后要揭的那一页和当下提示的是同一页。
+                    page = near or brushed[0]
+                    gaps = vein_rule_gaps(page["vein_rules"], info)
+                    nudge = {"codex_id": page["id"], "clue": page["clue"], "kind": gaps[0][0],
+                             "text": "".join(text for _, text in gaps), "count": len(gaps), "other_gaps": 0}
 
         self._lock(w)
         if unlocked:
@@ -1295,11 +1350,9 @@ class Engine:
              unlocked["id"] if unlocked else None, discovery, turn)).lastrowid
         self.conn.execute("UPDATE veins SET status='solidified' WHERE id=?", (v["id"],))
         if near:
-            # 只差血统标签（缺了什么、多了什么）时，封瓶后先揭讲血统的那条；长法也不对，就先揭讲长法的那条。
-            kinds = {kind for kind, _ in vein_rule_gaps(near["vein_rules"], info)}
-            pref = 1 if kinds and kinds <= {"required", "forbidden"} else 0
+            # 封瓶后先揭讲到这次缺口最多的那一条；它已经被别的瓶子揭过，就揭剩下的。
             self.conn.execute("INSERT INTO near_misses(world_id,codex_id,creation_id,hint_pref) VALUES(?,?,?,?)",
-                              (wid, near["id"], cid, pref))
+                              (wid, near["id"], cid, hint_pref(near, info)))
         shown = display_bloodline(info["active_tags"], info["relic_tags"])
         detail = {"creation_id": cid, "vein_id": "#%d" % v["label"], "canonical_word": word, "display_name": display, "bloodline": shown,
                   "discovery": discovery, "near_miss": bool(near)}

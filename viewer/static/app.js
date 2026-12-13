@@ -250,7 +250,7 @@ async function codex(chapterId) {
     `<div data-pane="found" hidden>${foundHtml(d.discoveries)}</div></section>`).join("");
   view.querySelectorAll(".tabs button").forEach((btn) => btn.addEventListener("click", () => {
     const sec = btn.closest(".codex");
-    sec.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b === btn));
+    sec.querySelectorAll(".tabs button").forEach((b) => { b.classList.toggle("on", b === btn); b.setAttribute("aria-pressed", String(b === btn)); });
     sec.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== btn.dataset.tab; });
   }));
 }
@@ -264,7 +264,7 @@ async function collection() {
   const jars = [];
   const cab = meta.cabinet;
   view.innerHTML = `<section><div class="page-head"><div>${cab ? "" : "<h1>世界收藏柜</h1>"}<p class="page-sub">已封存 ${d.bottles.length} 只世界瓶${d.lineage_edges.length ? `　·　${d.lineage_edges.length} 次取种` : ""}</p></div>` +
-    `<div class="toggle"><button class="on" data-mode="shelf">陈列架</button><button data-mode="lineage">瓶谱</button></div></div>` +
+    `<div class="toggle"><button class="on" data-mode="shelf" aria-pressed="true">陈列架</button><button data-mode="lineage" aria-pressed="false">瓶谱</button></div></div>` +
     (d.bottles.length ? "" : `<p class="empty-note">柜子还是空的。等第一只瓶子封好，它会出现在这里。</p>`) +
     (cab ? `<div class="cab-stage" data-pane="shelf"></div>` : `<div class="shelf" data-pane="shelf">${d.bottles.map((b) =>
       `<a class="bottle" href="#/collection/${b.world_id}"><div class="jar-host" data-world="${b.world_id}"></div>` +
@@ -284,7 +284,7 @@ async function collection() {
     const PER = 8, pages = Math.max(1, Math.ceil(d.bottles.length / PER));
     const stage = view.querySelector(".cab-stage");
     let page = Math.min(pages - 1, Number(sessionStorage.getItem("wws-cab-page") || 0));
-    const show = (p) => {
+    const show = (p, focus) => {
       page = Math.max(0, Math.min(pages - 1, p));
       sessionStorage.setItem("wws-cab-page", page);
       jars.splice(0).forEach((j) => j.destroy());
@@ -293,19 +293,30 @@ async function collection() {
         `<button class="cab-arrow cab-next" ${page < pages - 1 ? "" : "disabled"} aria-label="下一柜">›</button>` : "") +
         cabinetHtml(cab, list) +
         (pages > 1 ? `<p class="cab-pages">${Array.from({ length: pages }, (_, i) => `<i class="${i === page ? "on" : ""}"></i>`).join("")}` +
-          `<span>第 ${page + 1} / ${pages} 柜</span></p>` : "");
+          `<span aria-live="polite">第 ${page + 1} / ${pages} 柜</span></p>` : "");
       makeJars(list);
       const prev = stage.querySelector(".cab-prev"), next = stage.querySelector(".cab-next");
-      if (prev) prev.onclick = () => show(page - 1);
-      if (next) next.onclick = () => show(page + 1);
+      if (prev) prev.onclick = () => show(page - 1, "prev");
+      if (next) next.onclick = () => show(page + 1, "next");
+      // 重建之后把焦点放回刚按的箭头；那一头到底了就放到另一只箭头上。
+      if (focus) {
+        const want = stage.querySelector(`.cab-${focus}`), other = stage.querySelector(focus === "prev" ? ".cab-next" : ".cab-prev");
+        (want && !want.disabled ? want : other || want)?.focus();
+      }
     };
     show(page);
-    const onKey = (e) => { if (!stage.offsetParent) return; if (e.key === "ArrowLeft") show(page - 1); if (e.key === "ArrowRight") show(page + 1); };
+    const onKey = (e) => {
+      if (!stage.offsetParent || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.key === "ArrowLeft" && page > 0) { e.preventDefault(); show(page - 1, document.activeElement?.closest?.(".cab-arrow") ? "prev" : null); }
+      if (e.key === "ArrowRight" && page < pages - 1) { e.preventDefault(); show(page + 1, document.activeElement?.closest?.(".cab-arrow") ? "next" : null); }
+    };
     window.addEventListener("keydown", onKey);
     cleanup = () => { window.removeEventListener("keydown", onKey); jars.forEach((j) => j.destroy()); };
   } else makeJars(d.bottles);
   view.querySelectorAll(".toggle button").forEach((btn) => btn.addEventListener("click", () => {
-    view.querySelectorAll(".toggle button").forEach((b) => b.classList.toggle("on", b === btn));
+    view.querySelectorAll(".toggle button").forEach((b) => { b.classList.toggle("on", b === btn); b.setAttribute("aria-pressed", String(b === btn)); });
     view.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== btn.dataset.mode; });
   }));
   if (!cab) cleanup = () => jars.forEach((j) => j.destroy());
@@ -359,7 +370,7 @@ async function specimen(id) {
     (b.revealed_hints.length ? `<h3 class="rail-title">这一局揭开的脉象</h3><ul class="hint-list">${b.revealed_hints.map((h) => `<li>${esc(h.hint)}</li>`).join("")}</ul>` : "") +
     `</aside></div>` +
     `<section class="replay"><h2>创世回放</h2><div class="replay-bar"><button id="rp-prev">‹ 上一回合</button>` +
-    `<input type="range" id="rp-range" min="0" max="${N + 1}" value="${N + 1}" step="1"><button id="rp-next">下一回合 ›</button>` +
+    `<input type="range" id="rp-range" aria-label="回放到第几回合" min="0" max="${N + 1}" value="${N + 1}" step="1"><button id="rp-next">下一回合 ›</button>` +
     `<button id="rp-play">从头播放</button><span class="num" id="rp-label"></span></div>` +
     `<div class="dag-scroll" id="rp-dag"></div><ol class="stream" id="rp-events"></ol></section></section>`;
 
@@ -370,6 +381,7 @@ async function specimen(id) {
   function show(pos, play = false) {
     const whole = pos > N;
     view.querySelector("#rp-label").textContent = whole ? "全貌" : `第 ${pos} / ${N} 回合`;
+    range.setAttribute("aria-valuetext", whole ? "全貌" : `第 ${pos} 回合，共 ${N} 回合`);
     const shown = whole ? events : events.filter((e) => e.turn === pos && e.action !== "seal");
     const hit = [...shown].reverse().find((e) => e.ok && e.node);
     view.querySelector("#rp-dag").innerHTML = renderDag(d.dag, { upto: whole ? Infinity : pos, highlight: !whole && hit ? hit.node : undefined });
@@ -402,7 +414,10 @@ function route() {
   const [head, arg] = location.hash.replace(/^#\/?/, "").split("/");
   setChapter(null);
   const name = head === "codex" ? "codex" : head === "collection" ? "collection" : "stage";
-  document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.route === name));
+  document.querySelectorAll("#nav a").forEach((a) => {
+    a.classList.toggle("on", a.dataset.route === name);
+    if (a.dataset.route === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
   view.style.animation = "none"; void view.offsetWidth; view.style.animation = "";
   window.scrollTo(0, 0);
   if (name === "codex") codex(arg);

@@ -9,6 +9,13 @@ export const tagClass = (t) => (t === "生" ? "tag-life" : t === "光" || t === 
  * @param dag     { nodes, veins }（来自 API）
  * @param opts    { upto: 只画到第几回合; live: { "#1": {total_len,new_len,sig,resonance} }; highlight: 节点 id }
  */
+// 第三章：哪几条脉忘了这个词（悬停时的说明）。
+function fadedNote(n, upto) {
+  const who = Object.entries(n.faded_in || {}).filter(([, t]) => t <= upto).map(([v]) => v);
+  if (!who.length) return "";
+  return n.faded_turn && n.faded_turn <= upto ? "已从所有记着它的词脉里褪色" : `${who.join("、")} 忘了它，别的脉还记得`;
+}
+
 export function renderDag(dag, opts = {}) {
   const upto = opts.upto ?? Infinity;
   const nodes = dag.nodes.filter((n) => n.turn <= upto);
@@ -79,12 +86,13 @@ export function renderDag(dag, opts = {}) {
   for (const n of nodes) {
     const { x, y } = pos(n), r = role.get(n.id), isSeed = seed && n.id === seed.id, merge = n.parents.length === 2;
     const cls = ["dag-node", isSeed ? "is-seed" : "", r ? "is-" + r : "", merge ? "is-merge" : "", n.mutation ? "is-mut" : "",
-      n.faded_turn && n.faded_turn <= upto ? "is-faded" : "",
+      n.faded_turn && n.faded_turn <= upto ? "is-faded"
+        : n.faded_in && Object.values(n.faded_in).some((t) => t <= upto) ? "is-partfaded" : "",
       opts.highlight === n.id ? "is-new" : ""].join(" ");
     const tags = (n.mutation ? `<tspan class="dag-mut">${esc(n.mutation)}</tspan>` : "") +
       n.tags.map((t) => `<tspan class="dag-tag ${tagClass(t)}" dx="3">${esc(t)}</tspan>`).join("");
     dots += `<g class="${cls}" transform="translate(${x} ${y})">` +
-      (n.feedback ? `<title>${esc(n.feedback)}</title>` : "") +
+      (n.feedback || n.faded_in ? `<title>${esc([n.feedback, fadedNote(n, upto)].filter(Boolean).join("\n"))}</title>` : "") +
       (isSeed ? `<circle r="9" class="dag-ring"/>` : "") +
       (r === "active" ? `<circle r="8" class="dag-halo"/>` : "") +
       (merge ? `<rect x="-4.5" y="-4.5" width="9" height="9" transform="rotate(45)" class="dag-dot"/>` : `<circle r="4" class="dag-dot"/>`) +
@@ -97,7 +105,16 @@ export function renderDag(dag, opts = {}) {
       `</g>`;
   }
   // 不写死宽高：窄了按比例缩小（见 .dag 的样式），再窄才出现横向滚动。
-  return `<svg class="dag" style="max-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="词脉图">${edges}${dots}</svg>`;
+  // 给读屏的文字版：每条脉一行，从种子沿主来路写到末端（融合处写两个来源）。
+  const chain = (id) => {
+    const n = byId.get(id);
+    if (!n) return "";
+    if (n.parents.length === 2) return `（${n.parents.map((p) => byId.get(p)?.word || "").join(" 与 ")} 交汇）→ ${n.word}`;
+    return n.parents.length ? `${chain(n.parents[0])} → ${n.word}` : n.word;
+  };
+  const summary = [...role.keys()].map((id) => `${label.has(id) ? label.get(id).replace(/<[^>]+>/g, "").split(" · ")[0] + "：" : ""}${chain(id)}`);
+  const aria = "词脉图" + (summary.length ? "。" + summary.join("；") : "");
+  return `<svg class="dag" style="max-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${edges}${dots}</svg>`;
 }
 
 /** 瓶谱：哪只瓶子的造物被取种成了下一只瓶子的起点。 */

@@ -127,6 +127,7 @@ claude mcp add --scope local --env WWS_PLAYER=default --transport stdio wanwushe
 | `WWS_DB` | 直接指定库文件路径 | 无 |
 | `WWS_JUDGE` | 裁判：`anthropic_api`、`claude_cli`、`seat`（窗口裁判）或 `self`（自评） | `anthropic_api` |
 | `WWS_JUDGE_WAIT` | 窗口裁判模式下，玩家一步最多等裁判几秒 | `50` |
+| `WWS_JUDGE_TIMEOUT` | API 裁判单次请求的时限（秒），超时算技术故障 | `90` |
 | `WWS_JUDGE_MODEL` | 每回合判定与打标用的模型 | API：`claude-haiku-5-5`；命令行：`haiku` |
 | `WWS_JUDGE_EFFORT` | 上面这档的 effort（仅 API） | `low` |
 | `WWS_JUDGE_WRITER_MODEL` | 意象判定与《创世志》用的模型 | API：`claude-sonnet-5-5`；命令行：`sonnet` |
@@ -150,6 +151,7 @@ python3 ~/wanwusheng/run_viewer.py
 然后打开 <http://127.0.0.1:8791>。它只读存档，不会改动任何东西；端口被占用时会提示换一个（`python3 run_viewer.py 8792`）。
 
 - 不需要构建，也不需要 Node：页面是原生 ES 模块，放在 `viewer/static/`，服务用的是 Python 标准库。
+- 存档带版本号（`PRAGMA user_version`）；旧存档第一次被新版本打开时，会先在旁边留一份 `<存档>.bak-v<旧版本>`，再补列。
 - 默认显示 `~/.wanwusheng/` 里最近写入的那份存档；有多份时页脚可以切换，也可以用 `?player=名字` 指定。
 - 创世台每 2.5 秒静默拉一次；存档是 WAL 模式，MCP 写库和这边读库互不阻塞。
 - 接口：`/api/active-world`、`/api/codex`、`/api/collection`、`/api/collection/<世界编号>`、`/api/meta`。
@@ -196,6 +198,7 @@ python3 ~/wanwusheng/run_viewer.py
 - 遗忘按脉记（`veins.faded_node_ids_json`）：同一个词，这条脉忘了，另一条共用它的脉还记得。
 - 分枝出来的新脉继承源脉对那段来路的遗忘；融合出来的脉取两边的并集（否则可以靠融合把忘掉的词捡回来）。
 - 从永驻种子分枝不算照看任何脉。定型别的脉、空转，都算其余各脉被搁置了一回合。
+- 一次分枝只照看一条源脉：源词同时在几条活跃脉上时，要用 `vein_id` 指明从哪条分出来（否则返回 `ambiguous_source`，不耗回合），新枝只继承那一条的遗忘。
 - 褪色的词仍然占着路径，不能在同一条血统上重写一遍。异血的判定同样不算已褪色的词。
 - 褪色由代码结算、不调裁判；记进 `action_logs`（动作 `FADE`）。状态里每条脉带 `stall`（搁置数、上限、到时会忘哪个词），精简状态里只在被搁置时才出现 `idle` 和 `fades`。多步提交遇到褪色会停下。
 

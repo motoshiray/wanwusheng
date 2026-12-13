@@ -356,7 +356,8 @@ class RulesAndExploits(unittest.TestCase):
         b = act(e, wid, "SEAL")["bottle"]
         self.assertEqual([h["id"] for h in b["revealed_hints"]], ["EN-01"])
         entry = e.view_codex(EN)["chapters"][0]["entries"][0]
-        self.assertEqual((entry["name"], entry["hints"]), ("？？？", ["单脉即可成形，全长需达 4。"]))
+        # 缺长度、也缺【光】：先揭点到了【光】的那一条（讲到缺口更多）。
+        self.assertEqual((entry["name"], entry["hints"]), ("？？？", ["血统须同时包含【暗】【水】【光】。"]))
 
     def test_relic_tags_do_not_satisfy_chapter_rule(self):
         e, _ = make({"烛": ["光", "热"], "灯": ["光"], "苔藓": ["生"]})
