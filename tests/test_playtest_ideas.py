@@ -246,5 +246,22 @@ class MinimalAdditions(unittest.TestCase):
         self.assertIn("石头会记得什么", st["next"])                                 # 回合尽了，封瓶前再提一次
 
 
+class ShareWithYourHuman(unittest.TestCase):
+    """封瓶回执里告诉 AI：人类没在看前端的话，可以把瓶子链接和点化的插画发给 ta。"""
+
+    def test_seal_lists_images_and_link(self):
+        e, _ = make({"甲": ["土"], "丙": ["风"], "乙": ["光"], "丁": ["土"]}, imagery={"丁": ["EN-02"]})
+        wid = e.start_world("eternal_night", "夜")["state"]["world_id"]
+        for w in ("甲", "丙", "乙", "丁"):
+            ok(self, e, wid, "EXTEND", vein_id=1, new_word=w)
+        ok(self, e, wid, "SOLIDIFY", vein_id=1)
+        out = server.brief_result(e.take_action(wid, "SEAL", {}))
+        share = out["bottle"]["for_your_human"]
+        self.assertIn("没有在看观察前端", share["tip"])
+        self.assertTrue(share["bottle_page"].endswith("#/collection/%d" % wid))
+        self.assertEqual(len(share["codex_images"]), 1)
+        self.assertTrue(os.path.exists(share["codex_images"][0]["file"]))
+
+
 if __name__ == "__main__":
     unittest.main()

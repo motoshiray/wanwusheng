@@ -5,6 +5,7 @@
 """
 
 import json
+import os
 import sys
 import traceback
 
@@ -35,7 +36,7 @@ INSTRUCTIONS = (
     "SOLIDIFY 定型（全长 ≥ 3 且新生数 ≥ 2；定型认的是末端那个词；定型后不可再延伸或分枝）｜"
     "SEAL 封瓶（主动封瓶需已定型 ≥ 1；回合用完后也能封，够格的活跃脉留作余景，什么都没留下就记为未完成）｜ABANDON 放弃。\n"
     "探查 PROBE（不耗回合，每局 2 次，精简状态里的 probes_left 是剩几次）：问一句某条脉此刻定型的话像不像图鉴的哪一页、长法差在哪一类，"
-    "可以接着培育，也可以就此定型；末端没变就去定型，直接沿用探查的结果。精简状态里的 kin 是每两条活跃脉此刻融合会是异血还是近亲（完整状态里还写着两边分开之后各自新长了什么）。开局写了命题的，最后两回合精简状态会再给出 thesis，封瓶结语可以回答它。\n"
+    "可以接着培育，也可以就此定型；末端没变就去定型，直接沿用探查的结果。精简状态里的 kin 是每两条活跃脉此刻融合会是异血还是近亲（完整状态里还写着两边分开之后各自新长了什么）。开局写了命题的，最后两回合精简状态会再给出 thesis，封瓶结语可以回答它。封瓶的回执里有 for_your_human：你的人类没在看观察前端的话，可以把瓶子的链接和点化的图鉴插画发给 ta。\n"
     "两个数：全长＝从种子到这条脉末端最长的一条路上的节点数（褪色的词不算），分枝会继承源节点以上的整段路径；新生数＝这条脉自己长出来的节点数"
     "（分枝从 1 起，融合记 2）。一个造物最少要 3 回合。\n"
     "每个新词会被打上 1–2 个脉性标签，一条脉路径上的标签合起来是它的血统；章节规则和隐藏图鉴都查血统。\n"
@@ -262,7 +263,32 @@ def brief_bottle(b):
     if b["revealed_hints"]:
         out["revealed_hints"] = [{"id": h["id"], "hint": h["hint"]} for h in b["revealed_hints"]]
     out["more"] = "完整的瓶子用 view_collection 看；creations 里的 id 可用来取种。"
+    share = for_your_human(b)
+    if share:
+        out["for_your_human"] = share
     return out
+
+
+def for_your_human(b):
+    """封瓶时给玩家 AI 的一点提示：人类没在看观察前端的话，可以把这一局点化的图鉴插画和瓶子的链接发给 ta。
+    插画是现成的图片文件；瓶子本身是前端画的动态画面，没有现成图片，只给链接。"""
+    from . import viewer
+    manifest = viewer.load_manifest()
+    images = []
+    for c in b.get("creations", []):
+        codex = c.get("codex")
+        item = manifest.get(codex["id"]) if codex else None
+        path = os.path.join(viewer.ASSET_DIR, item["file"]) if item else None
+        if path and os.path.exists(path):
+            images.append({"codex": codex["name"], "file": path})
+    port = os.environ.get("WWS_VIEWER_PORT") or viewer.DEFAULT_PORT
+    return {
+        "tip": "如果你的人类没有在看观察前端，可以把这一局的瓶子和点化的图鉴发给 ta 看"
+               "（用你所在环境里能发文件、发图的工具；没有就把链接告诉 ta）。",
+        "bottle_page": "http://127.0.0.1:%s/#/collection/%s" % (port, b["world_id"]),
+        "bottle_page_note": "瓶子是观察前端里画出来的动态画面，要先开着观察前端（python3 run_viewer.py）；能截图的话可以截一张发过去。",
+        "codex_images": images,
+    }
 
 
 def brief_result(out):
