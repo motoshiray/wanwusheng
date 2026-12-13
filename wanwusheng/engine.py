@@ -1402,7 +1402,14 @@ class Engine:
         self._lock(w)
         word = info["tip_word"]
         detail = {"vein_id": "#%d" % v["label"], "tip_word": word, "probes_left": limit - used - 1}
-        if unlocked:
+        if unlocked and not info["can_solidify"]:
+            # 样子对上了，可这条脉还够不上定型：再接一个词末端就换了，不能许诺「定型即点化」。
+            detail["match"] = {"codex_id": unlocked["id"], "clue": unlocked["clue"], "can_solidify": False}
+            msg = ("「%s」此刻的样子正对着图鉴里的一页（%s：%s），可这条脉还够不上定型（全长 %d · 新生 %d，"
+                   "定型要全长 ≥ %d、新生 ≥ %d）。再接一个词，末端就换了，到时得重新看。") % (
+                word, unlocked["id"], unlocked["clue"], info["total_len"], info["new_len"],
+                self.cfg["solidify_total_len"], self.cfg["solidify_new_len"])
+        elif unlocked:
             self.conn.execute("UPDATE veins SET resonance_codex_id=? WHERE id=?", (unlocked["id"], v["id"]))
             detail["match"] = {"codex_id": unlocked["id"], "clue": unlocked["clue"]}
             msg = "「%s」已经是图鉴里一页的样子了（%s：%s）。现在定型就能点化；再往下长，就得重新看。" % (

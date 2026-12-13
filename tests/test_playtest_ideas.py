@@ -186,5 +186,22 @@ class ViewerShowsProbes(unittest.TestCase):
             e.close()
 
 
+class ProbeDoesNotOverpromise(unittest.TestCase):
+    """澄指出：新生数只有 1 的脉，样子对上了也定不了型，探查不能说「现在定型就能点化」。"""
+
+    def test_match_on_a_vein_that_cannot_solidify_yet(self):
+        e, _ = make({"甲": ["忆"], "乙": ["土"], "戊": ["声"]}, imagery={"戊": ["SO-01"]})
+        wid = e.start_world("sea_of_oblivion", "海")["state"]["world_id"]
+        ok(self, e, wid, "EXTEND", vein_id=1, new_word="甲")
+        ok(self, e, wid, "EXTEND", vein_id=1, new_word="乙")
+        ok(self, e, wid, "BRANCH", source_word="乙", vein_id=1, new_word="戊")    # 全长 4，新生 1
+        out = ok(self, e, wid, "PROBE", vein_id=2)
+        self.assertEqual(out["detail"]["match"]["codex_id"], "SO-01")
+        self.assertFalse(out["detail"]["match"]["can_solidify"])
+        self.assertIn("够不上定型", out["message"])
+        self.assertNotIn("现在定型就能点化", out["message"])
+        self.assertFalse(next(v for v in out["state"]["veins"] if v["vein_id"] == "#2")["codex_resonance"])
+
+
 if __name__ == "__main__":
     unittest.main()
