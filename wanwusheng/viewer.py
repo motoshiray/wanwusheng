@@ -179,6 +179,11 @@ def world_dag(r, world_id):
                            "feedback": d.get("feedback"), "vein": d.get("vein_id"), "visual": d.get("visual_tags"),
                            "node": node["id"] if node else None})
             continue
+        if log["action"] == "PROBE":      # 定型前的探查：不耗回合
+            events.append({"turn": log["turn"], "attempt": 1, "action": "probe", "status": status, "ok": True,
+                           "note": log["note"], "vein": d.get("vein_id"), "word": d.get("tip_word"),
+                           "match": d.get("match"), "nudge": d.get("nudge"), "probes_left": d.get("probes_left")})
+            continue
         if log["action"] == "FADE":       # 第三章：回合末，一条被搁置的脉忘了一个词（褪色画在哪见 _fade_turns）
             events.append({"turn": log["turn"], "attempt": 1, "action": "fade", "status": status, "ok": True,
                            "note": None, "word": d.get("word"), "tags": d.get("tags"), "vein": d.get("vein_id"),

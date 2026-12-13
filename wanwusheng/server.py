@@ -34,6 +34,8 @@ INSTRUCTIONS = (
     "MERGE 融合两条不同活跃词脉的末端（两条的新生数都 ≥ 1，末端不能是同一个词）｜"
     "SOLIDIFY 定型（全长 ≥ 3 且新生数 ≥ 2；定型认的是末端那个词；定型后不可再延伸或分枝）｜"
     "SEAL 封瓶（主动封瓶需已定型 ≥ 1；回合用完后也能封，够格的活跃脉留作余景，什么都没留下就记为未完成）｜ABANDON 放弃。\n"
+    "探查 PROBE（不耗回合，每局 2 次，精简状态里的 probes_left 是剩几次）：问一句某条脉此刻定型的话像不像图鉴的哪一页、长法差在哪一类，"
+    "可以接着培育，也可以就此定型；末端没变就去定型，直接沿用探查的结果。精简状态里的 kin 是每两条活跃脉此刻融合会是异血还是近亲。\n"
     "两个数：全长＝从种子到这条脉末端最长的一条路上的节点数（褪色的词不算），分枝会继承源节点以上的整段路径；新生数＝这条脉自己长出来的节点数"
     "（分枝从 1 起，融合记 2）。一个造物最少要 3 回合。\n"
     "每个新词会被打上 1–2 个脉性标签，一条脉路径上的标签合起来是它的血统；章节规则和隐藏图鉴都查血统。\n"
@@ -80,6 +82,7 @@ TOOLS = [
                        "或 {source_word, vein_id?, new_word} 从活跃词脉路径上的某个词分枝（也可用 source_id 指定节点 id）\n"
                        "MERGE {vein_a_id, vein_b_id, new_word}\n"
                        "SOLIDIFY {vein_id, display_name?}（display_name 只是展示用别名）\n"
+                       "PROBE {vein_id} 定型前探查，不耗回合，每局 2 次\n"
                        "SEAL {closing_note?}\n"
                        "ABANDON {}\n"
                        "也可以不传 action，改传 steps：[{action, params, note?}, …]，一次走好几步（见总说明）。\n"
@@ -87,7 +90,7 @@ TOOLS = [
                        "expected_turn 选填：填当前回合数，可防止重复提交。request_id 选填：超时重发时带同一个编号，结果会原样回放。",
         "inputSchema": {"type": "object", "properties": {
             "world_id": _WORLD,
-            "action": {"type": "string", "enum": ["EXTEND", "BRANCH", "MERGE", "SOLIDIFY", "SEAL", "ABANDON"]},
+            "action": {"type": "string", "enum": ["EXTEND", "BRANCH", "MERGE", "SOLIDIFY", "PROBE", "SEAL", "ABANDON"]},
             "params": {"type": "object"},
             "steps": {"type": "array", "items": {"type": "object"}, "description": "一次提交多步，与 action 二选一"},
             "note": {"type": "string"},
@@ -131,7 +134,7 @@ SELF_NOTE = (
     "只有字面明示两种并重的本质（如热泉＝热·水）或融合出的新词才选 2 个。可以再写 feedback：一句克制的、古典博物志口吻的观察。\n"
     + "\n".join("   %s：%s" % (t, TAG_BOUNDARIES[t]) for t in TAGS) + "\n"
     "2. SOLIDIFY：如果你觉得这个造物正是图鉴里的某一页，在 params.codex_guess 写那一页的编号（如 SO-03）；"
-    "长法对不对由代码核对，对上了就点化，没对上会告诉你差在哪一类。不像任何一页就不填。\n"
+    "长法对不对由代码核对，对上了就点化，没对上会告诉你差在哪一类。不像任何一页就不填。PROBE 探查也用同样的 codex_guess。\n"
     "3. 未知万象：本局第一次异血融合会立律，那一步要在 params.law 写一句 25 字以内、只改动一个维度的本界法则。\n"
     "4. SEAL：在 params 里写 world_name（4–7 个字）和 chronicle（80–140 字的《创世志》，只写瓶中确有之物）。\n"
     "时间花园的蜕变词由代码从备用词里取。"
@@ -235,6 +238,11 @@ def brief_state(s):
                         "vein": m["vein_id"]}
     if "law" in s:
         out["law"] = s["law"]["text"] if s["law"] else "未立"
+    if s.get("merge_preview"):     # 此刻融合会是异血还是近亲，如 {"#1×#2": "异血"}
+        out["kin"] = {"×".join(k["veins"]): k["kinship"] for k in s["merge_preview"]}
+    probes = s.get("probes")
+    if probes and s["status"] == "active":
+        out["probes_left"] = probes["max"] - probes["used"]
     if s["status"] != "active":
         out["status"] = s["status"]
     if s.get("next"):
@@ -273,7 +281,7 @@ def brief_result(out):
 
 
 MAX_STEPS = 8
-VALID_ACTIONS = ("EXTEND", "BRANCH", "MERGE", "SOLIDIFY", "SEAL", "ABANDON")
+VALID_ACTIONS = ("EXTEND", "BRANCH", "MERGE", "SOLIDIFY", "PROBE", "SEAL", "ABANDON")
 _VEIN_KEYS = ("vein_id", "vein_a_id", "vein_b_id")
 
 
@@ -297,6 +305,8 @@ def _step_view(i, action, out):
             view["law_between"] = "【%s】×【%s】" % ("·".join(d["law"]["between"][0]), "·".join(d["law"]["between"][1]))
         elif d.get("law_missed"):
             view["law"] = "近亲融合，未立律"
+    elif action == "PROBE":
+        view.update(word=d.get("tip_word"), vein=d.get("vein_id"), probes_left=d.get("probes_left"), say=out.get("message"))
     elif "canonical_word" in d:
         view.update(word=d["canonical_word"], blood=d.get("bloodline"), vein=d.get("vein_id"))
         if d.get("display_name") != d["canonical_word"]:
@@ -311,6 +321,8 @@ def _step_view(i, action, out):
     if m:
         view["mutation"] = {"type": m["type"], "skipped": True} if m.get("skipped") else {
             "type": m["type"], "vein": m["vein_id"], "from": m["from"], "word": m["new_word"], "tags": m["tags"]}
+    if d.get("solidify_reminder"):
+        view["note"] = "定型之后这条脉不再生长，也不能再从它身上分枝；想带走什么，要趁定型之前。"
     if out.get("replayed"):
         view["replayed"] = True
     if out.get("faded"):
@@ -377,6 +389,9 @@ def run_steps(engine, args):
             break
         if view.get("near_miss"):
             stopped = "第 %d 步定型时擦肩，有提示" % i
+            break
+        if view["action"] == "PROBE":
+            stopped = "第 %d 步探查了，看完结果再决定" % i
             break
         if view.get("resonance"):
             stopped = "第 %d 步出现了图鉴共鸣，要不要马上定型由你决定" % i

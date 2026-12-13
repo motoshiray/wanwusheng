@@ -18,7 +18,19 @@ async function api(path) {
 }
 
 // ---------------------------------------------------------------- 小件
-const ACTION = { extend: "接词", branch: "分枝", merge: "融合", solidify: "定型", seal: "封瓶", abandon: "放弃", mutation: "蜕变", fade: "遗忘" };
+const ACTION = { extend: "接词", branch: "分枝", merge: "融合", solidify: "定型", seal: "封瓶", abandon: "放弃", mutation: "蜕变", fade: "遗忘", probe: "探查" };
+
+// 创世者手记：玩家自己写下的话，按时间连起来读。不夹判定、标签和操作。
+function journalHtml(b, events) {
+  const items = [];
+  if (b.thesis) items.push(["开局", b.thesis]);
+  for (const ev of events) if (ev.note && ev.ok) items.push([`第 ${ev.turn} 回合`, ev.note]);
+  if (b.closing_note) items.push(["封瓶", b.closing_note]);
+  if (!items.length) return "";
+  return `<section class="journal"><h2>创世者手记</h2><ol class="journal-list">` +
+    items.map(([when, text]) => `<li><span class="journal-when">${esc(when)}</span><p class="journal-text">${esc(text)}</p></li>`).join("") +
+    `</ol></section>`;
+}
 // 每章一只瓶子。窗口的位置和大小不同，所以连同样式变体一起给。
 const jarOptions = (chapterId, seed) => ({
   bottle: (meta.bottles && (meta.bottles[chapterId] || meta.bottles.default)) || meta.bottle_image,
@@ -58,6 +70,14 @@ function eventHtml(ev) {
     return `<li class="ev ev-mutation"><div class="ev-head">${turn}<span class="ev-act">蜕变 · ${esc(ev.mtype)}</span>` +
       `<span class="ev-line">${(ev.from || []).map(esc).join("")} ⇢ <b>${esc(ev.word)}</b></span><span class="chips">${chips(ev.tags)}</span></div>` +
       (ev.feedback ? `<p class="ev-feedback">${esc(ev.feedback)}</p>` : "") + `</li>`;
+  }
+  if (ev.action === "probe") {
+    const result = ev.match ? `已经是图鉴里一页的样子了　<span class="ev-clue">${esc(ev.match.clue)}</span>`
+      : ev.nudge ? `与一页隐隐相合　<span class="ev-clue">${esc(ev.nudge.clue)}</span>` : "不像图鉴里还没点化的任何一页";
+    return `<li class="ev ev-probe"><div class="ev-head"><span class="ev-turn">${String(ev.turn).padStart(2, "0")}</span><span class="ev-act">探查</span>` +
+      `<span class="ev-line">${esc(ev.vein)}「${esc(ev.word)}」</span></div>` +
+      (ev.note ? `<p class="ev-note">${esc(ev.note)}</p>` : "") +
+      `<p class="ev-near">${result}</p>` + (ev.nudge ? `<p class="ev-nudge">${esc(ev.nudge.text)}</p>` : "") + `</li>`;
   }
   if (ev.action === "fade") {
     return `<li class="ev ev-fade"><div class="ev-head"><span class="ev-turn">${String(ev.turn).padStart(2, "0")}</span><span class="ev-act">遗忘</span>` +
@@ -368,7 +388,7 @@ async function specimen(id) {
     (b.lingering_scenes.length ? `<h3 class="rail-title">余景</h3><ul class="made">${b.lingering_scenes.map(creationItem).join("")}</ul>` : "") +
     (b.scattered_words.length ? `<h3 class="rail-title">余韵散词</h3><p class="rule">${b.scattered_words.map(esc).join("　")}</p>` : "") +
     (b.revealed_hints.length ? `<h3 class="rail-title">这一局揭开的脉象</h3><ul class="hint-list">${b.revealed_hints.map((h) => `<li>${esc(h.hint)}</li>`).join("")}</ul>` : "") +
-    `</aside></div>` +
+    `</aside></div>` + journalHtml(b, events) +
     `<section class="replay"><h2>创世回放</h2><div class="replay-bar"><button id="rp-prev">‹ 上一回合</button>` +
     `<input type="range" id="rp-range" aria-label="回放到第几回合" min="0" max="${N + 1}" value="${N + 1}" step="1"><button id="rp-next">下一回合 ›</button>` +
     `<button id="rp-play">从头播放</button><span class="num" id="rp-label"></span></div>` +

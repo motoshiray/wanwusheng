@@ -53,7 +53,7 @@ class ServerTest(unittest.TestCase):
         ext = json.loads(by_id[4]["result"]["content"][0]["text"])
         self.assertEqual((ext["result"], ext["state"]["turn_used"], ext["state"]["turn_left"]), ("ok", 1, 14))
         # 每步只回精简状态：没有法则、图鉴线索、节点列表，也没有只给前端用的视觉标签
-        self.assertEqual(set(ext["state"]), {"world_id", "turn_used", "turn_left", "retries_left", "slots", "seed", "veins"})
+        self.assertEqual(set(ext["state"]), {"world_id", "turn_used", "turn_left", "retries_left", "slots", "seed", "veins", "probes_left"})
         self.assertEqual(ext["state"]["veins"], [{"id": "#1", "path": "寒 → 冻土", "len": 2, "new": 1, "blood": "【寒·土】"}])
         self.assertEqual(set(ext["detail"]), {"new_word", "tags", "feedback", "vein_id"})
         self.assertNotIn("\n", by_id[4]["result"]["content"][0]["text"])

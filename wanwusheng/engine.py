@@ -24,6 +24,7 @@ CONFIG = {
     "solidify_new_len": 2,
     "energy_min_len": 3,          # 永夜：生光/生热所在脉的全长下限
     "hints_per_entry": 2,         # 每个图鉴条目累计最多揭几条脉象提示
+    "probes_per_world": 2,        # 每局定型前探查（PROBE）的次数
 }
 
 TIER_RANK = {"传世": 0, "深藏": 1, "常藏": 2}
@@ -709,6 +710,7 @@ class Engine:
                                  "next_to_fade": nodes[target]["word"] if target else None}
             veins.append(item)
         rule = self._rule_view(ch)
+        kin = self._kin_preview(w, nodes)
         creations = [self._creation_view(c) for c in
                      self._q("SELECT * FROM creations WHERE world_id=? ORDER BY id", w["id"])]
         clues = [{"id": e["id"], "tier": e["tier"], "clue": e["clue"],
@@ -726,6 +728,9 @@ class Engine:
             "slots": "%d/%d" % (len(veins), self.cfg["slots"]),
             "veins": veins, "creations": creations, "codex_clues": clues,
         }
+        if kin:
+            state["merge_preview"] = kin
+        state["probes"] = {"used": self._probes_used(w["id"]), "max": self.cfg["probes_per_world"]}
         coming = self._next_mutation(w)
         if coming:
             state["next_mutation"] = coming
@@ -734,6 +739,49 @@ class Engine:
         if w["status"] == "awaiting_seal":
             state["next"] = "回合已尽。请用 SEAL 留下结语封瓶（或 ABANDON 放弃）。"
         return state
+
+    SOLIDIFY_REMINDER = "定型之后，这条脉便不再生长，也不能再从它身上分枝；若还有想从它身上带走的东西，要趁定型之前。"
+
+    def _solidify_reminder(self, w, out):
+        """本局第一次有脉够格定型、而且还没定型过任何东西时，提醒一句定型的分量。每局只说一次。"""
+        wid = w["id"]
+        if self._one("SELECT COUNT(*) FROM creations WHERE world_id=?", wid)[0]:
+            return
+        if self._one("SELECT COUNT(*) FROM action_logs WHERE world_id=? AND detail_json LIKE '%\"solidify_reminder\": true%'",
+                     wid)[0]:
+            return
+        w2 = self._world(wid)
+        nodes = self._nodes(wid)
+        ready = [v for v in self._active_veins(wid) if self._vein_info(w2, nodes, v)["can_solidify"]]
+        if not ready:
+            return
+        out["message"] += " " + self.SOLIDIFY_REMINDER
+        out.setdefault("detail", {})["solidify_reminder"] = True
+        row = self._one("SELECT id, detail_json FROM action_logs WHERE world_id=? AND result_status='ok' "
+                        "AND action IN ('EXTEND','BRANCH','MERGE') ORDER BY id DESC LIMIT 1", wid)
+        if row:
+            d = json.loads(row["detail_json"] or "null") or {}
+            d["solidify_reminder"] = True
+            self.conn.execute("UPDATE action_logs SET detail_json=? WHERE id=?", (json.dumps(d, ensure_ascii=False), row["id"]))
+
+    def _kin_preview(self, w, nodes):
+        """每两条能融合的活跃脉，此刻融合会是异血还是近亲。纯代码算，不问裁判。"""
+        active = [v for v in self._active_veins(w["id"]) if v["new_len"] >= 1]
+        infos = [self._vein_info(w, nodes, v) for v in active]
+        out = []
+        for i in range(len(infos)):
+            for j in range(i + 1, len(infos)):
+                a, b = infos[i], infos[j]
+                if a["tip_word"] == b["tip_word"]:
+                    continue
+                meta = self._merge_kin(nodes, a["tip_id"], b["tip_id"], a["faded_ids"] | b["faded_ids"])
+                out.append({"veins": ["#%d" % a["label"], "#%d" % b["label"]],
+                            "kinship": "异血" if meta["distinct"] else "近亲"})
+        return out
+
+    def _probes_used(self, world_id):
+        return self._one("SELECT COUNT(*) FROM action_logs WHERE world_id=? AND action='PROBE' AND result_status='ok'",
+                         world_id)[0]
 
     def _creation_view(self, c):
         view = {"creation_id": c["id"], "display_name": c["display_name"], "canonical_word": c["canonical_word"],
@@ -936,8 +984,10 @@ class Engine:
                 out = self._grow(w, action, params, note)
             elif action == "SOLIDIFY":
                 out = self._solidify(w, params, note)
+            elif action == "PROBE":
+                out = self._probe(w, params, note)
             else:
-                raise Precondition("bad_action", "未知动作：%r（EXTEND / BRANCH / MERGE / SOLIDIFY / SEAL / ABANDON）"
+                raise Precondition("bad_action", "未知动作：%r（EXTEND / BRANCH / MERGE / SOLIDIFY / PROBE / SEAL / ABANDON）"
                                    % action)
             event = self._mutation_event
             if event:
@@ -953,6 +1003,8 @@ class Engine:
                     out["message"] += " 回合末，%s 已经搁置了 %d 回合：「%s」从它的来路上褪去了，全长剩 %d%s。" % (
                         f["vein_id"], f["after"], f["word"], f["total_len"],
                         "，血统里不再有【%s】" % "·".join(f["lost_tags"]) if f["lost_tags"] else "，血统没变（它的脉性别的词还带着）")
+            if action in ACTION_NAMES and out.get("result") == "ok":
+                self._solidify_reminder(w, out)
             if request_id:
                 self.conn.execute("INSERT INTO requests(request_id, world_id, response_json) VALUES(?,?,?)",
                                   (request_id, w["id"], json.dumps(out, ensure_ascii=False)))
@@ -1260,25 +1312,23 @@ class Engine:
                 "message": "%s 本回合第 3 次未成立，记为空转，消耗 1 回合。" % reason}
 
     # ------------------------------------------------------------ solidify
-    def _solidify(self, w, params, note):
-        wid = w["id"]
-        nodes = self._nodes(wid)
-        v = self._vein_by_label(wid, params.get("vein_id"))
-        info = self._vein_info(w, nodes, v)
-        if not info["can_solidify"]:
-            raise Precondition("below_threshold", "定型需要全长 ≥ %d 且新生数 ≥ %d，#%d 现在是全长 %d · 新生 %d" % (
-                self.cfg["solidify_total_len"], self.cfg["solidify_new_len"], v["label"],
-                info["total_len"], info["new_len"]))
-        word = info["tip_word"]
-        display = params.get("display_name")
-        if display is None or display == "":
-            display = word
-        elif not isinstance(display, str) or not NAME_RE.fullmatch(display.strip()):
-            raise Precondition("bad_name", "display_name 须为 1–16 个字，不含空白与标点")
-        else:
-            display = display.strip()
-        path = self._path_text(nodes, info["tip_id"], info["faded_ids"])
+    def _probed_ids(self, w, v, info):
+        """这条脉此刻的末端、血统和法则都没变时，上一次探查裁判给的「像哪几页」；没有就返回 None。"""
+        law = self._law(w)
+        for r in self._q("SELECT detail_json FROM action_logs WHERE world_id=? AND action='PROBE' AND result_status='ok' "
+                         "ORDER BY id DESC", w["id"]):
+            p = (json.loads(r["detail_json"] or "null") or {}).get("_probe") or {}
+            if p.get("vein_row") == v["id"]:
+                if p.get("tip") == info["tip_id"] and p.get("sig") == info["sig"] and p.get("law") == (law["text"] if law else None):
+                    return set(p.get("ids") or [])
+                return None
+        return None
 
+    def _codex_check(self, w, v, info, path, params, fresh=False):
+        """定型（或探查）时对图鉴：返回 (点化的页, 要记擦肩的页, 裁判认为像的页 id, 方向提示, 脉象合格的页)。
+        fresh：探查时要真问一次裁判；定型时末端没变就沿用上一次探查的结果。"""
+        wid = w["id"]
+        word = info["tip_word"]
         locked = self._locked_entries(w)
         vein_ok = [e for e in locked if vein_rules_ok(e["vein_rules"], info)]
         unlocked, near, ids, nudge = None, None, None, None
@@ -1304,7 +1354,8 @@ class Engine:
                     if not here and self._hints_committed(e["id"]) < min(self.cfg["hints_per_entry"], len(e["hints"])):
                         near = e
         elif locked:
-            ids = set(self.judge.imagery(word, path, info["sig"],
+            ids = None if fresh else self._probed_ids(w, v, info)
+            ids = ids if ids is not None else set(self.judge.imagery(word, path, info["sig"],
                                          [{"id": e["id"], "imagery": e["imagery"]} for e in locked],
                                          self._chapter(w)["chapter_name"], **self._law_arg(w)))
             both = self._by_priority([e for e in vein_ok if e["id"] in ids])
@@ -1326,6 +1377,68 @@ class Engine:
                     gaps = vein_rule_gaps(page["vein_rules"], info)
                     nudge = {"codex_id": page["id"], "clue": page["clue"], "kind": gaps[0][0],
                              "text": "".join(text for _, text in gaps), "count": len(gaps), "other_gaps": 0}
+
+        return unlocked, near, ids, nudge, vein_ok
+
+    def _probe(self, w, params, note):
+        """定型前的探查：不耗回合，每局有限次。问一句这条脉此刻定型的话像不像哪一页、长法差在哪一类；
+        确切的标签和数字照旧等封瓶后揭。末端没变就去定型时，直接沿用这次的结果。"""
+        wid = w["id"]
+        nodes = self._nodes(wid)
+        v = self._vein_by_label(wid, params.get("vein_id"))
+        info = self._vein_info(w, nodes, v)
+        if info["new_len"] < 1:
+            raise Precondition("too_young", "#%d 还没长出自己的词，没什么可探查的" % v["label"])
+        locked = self._locked_entries(w)
+        if not locked:
+            raise Precondition("codex_complete", "本章的图鉴已经全部点化，没有可探查的了")
+        if v["resonance_codex_id"]:
+            raise Precondition("already_resonant", "#%d 已经和图鉴的一页共鸣，定型即可点化，不必探查" % v["label"])
+        used, limit = self._probes_used(wid), self.cfg["probes_per_world"]
+        if used >= limit:
+            raise Precondition("no_probes_left", "这一局的 %d 次探查已经用完了" % limit)
+        path = self._path_text(nodes, info["tip_id"], info["faded_ids"])
+        unlocked, near, ids, nudge, _ = self._codex_check(w, v, info, path, params, fresh=True)
+        self._lock(w)
+        word = info["tip_word"]
+        detail = {"vein_id": "#%d" % v["label"], "tip_word": word, "probes_left": limit - used - 1}
+        if unlocked:
+            self.conn.execute("UPDATE veins SET resonance_codex_id=? WHERE id=?", (unlocked["id"], v["id"]))
+            detail["match"] = {"codex_id": unlocked["id"], "clue": unlocked["clue"]}
+            msg = "「%s」已经是图鉴里一页的样子了（%s：%s）。现在定型就能点化；再往下长，就得重新看。" % (
+                word, unlocked["id"], unlocked["clue"])
+        elif nudge:
+            detail["nudge"] = nudge
+            msg = "「%s」与你读过的一页隐隐相合（%s：%s），只是长法还差一些：%s你可以接着培育，也可以让它就此成形。" % (
+                word, nudge["codex_id"], nudge["clue"], nudge["text"])
+        else:
+            msg = "「%s」不像图鉴里还没点化的任何一页。它照样可以成为这个世界的一部分。" % word
+        msg += "（本局探查还剩 %d 次。）" % detail["probes_left"]
+        probe = {"vein_row": v["id"], "tip": info["tip_id"], "sig": info["sig"],
+                 "law": (self._law(w) or {}).get("text"), "ids": sorted(ids or [])}
+        self._log(w, "PROBE", params, note, "ok", dict(detail, _probe=probe))   # _probe 只进日志：定型时沿用
+        return {"result": "ok", "message": msg, "turn_consumed": False, "detail": detail}
+
+    def _solidify(self, w, params, note):
+        wid = w["id"]
+        nodes = self._nodes(wid)
+        v = self._vein_by_label(wid, params.get("vein_id"))
+        info = self._vein_info(w, nodes, v)
+        if not info["can_solidify"]:
+            raise Precondition("below_threshold", "定型需要全长 ≥ %d 且新生数 ≥ %d，#%d 现在是全长 %d · 新生 %d" % (
+                self.cfg["solidify_total_len"], self.cfg["solidify_new_len"], v["label"],
+                info["total_len"], info["new_len"]))
+        word = info["tip_word"]
+        display = params.get("display_name")
+        if display is None or display == "":
+            display = word
+        elif not isinstance(display, str) or not NAME_RE.fullmatch(display.strip()):
+            raise Precondition("bad_name", "display_name 须为 1–16 个字，不含空白与标点")
+        else:
+            display = display.strip()
+        path = self._path_text(nodes, info["tip_id"], info["faded_ids"])
+
+        unlocked, near, ids, nudge, vein_ok = self._codex_check(w, v, info, path, params)
 
         self._lock(w)
         if unlocked:
