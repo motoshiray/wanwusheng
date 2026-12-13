@@ -738,6 +738,8 @@ class Engine:
             state["law"] = self._law(w)            # None：还没有立律
         if w["status"] == "awaiting_seal":
             state["next"] = "回合已尽。请用 SEAL 留下结语封瓶（或 ABANDON 放弃）。"
+            if w["thesis"]:
+                state["next"] += "开局你问过：「%s」封瓶结语可以回答它。" % w["thesis"]
         return state
 
     SOLIDIFY_REMINDER = "定型之后，这条脉便不再生长，也不能再从它身上分枝；若还有想从它身上带走的东西，要趁定型之前。"
@@ -775,8 +777,10 @@ class Engine:
                 if a["tip_word"] == b["tip_word"]:
                     continue
                 meta = self._merge_kin(nodes, a["tip_id"], b["tip_id"], a["faded_ids"] | b["faded_ids"])
+                # 分开之后各自新长出、对方没有的标签：近亲时能看出是哪一边没长出东西
                 out.append({"veins": ["#%d" % a["label"], "#%d" % b["label"]],
-                            "kinship": "异血" if meta["distinct"] else "近亲"})
+                            "kinship": "异血" if meta["distinct"] else "近亲",
+                            "own_tags": {"#%d" % a["label"]: meta["only_a"], "#%d" % b["label"]: meta["only_b"]}})
         return out
 
     def _probes_used(self, world_id):
@@ -1355,9 +1359,11 @@ class Engine:
                         near = e
         elif locked:
             ids = None if fresh else self._probed_ids(w, v, info)
-            ids = ids if ids is not None else set(self.judge.imagery(word, path, info["sig"],
-                                         [{"id": e["id"], "imagery": e["imagery"]} for e in locked],
-                                         self._chapter(w)["chapter_name"], **self._law_arg(w)))
+            if ids is None:
+                extra = {"seen": True} if fresh else {}      # 探查时顺带要一句裁判眼里的造物
+                ids = set(self.judge.imagery(word, path, info["sig"],
+                                             [{"id": e["id"], "imagery": e["imagery"]} for e in locked],
+                                             self._chapter(w)["chapter_name"], **self._law_arg(w), **extra))
             both = self._by_priority([e for e in vein_ok if e["id"] in ids])
             if both:
                 unlocked = both[0]
@@ -1419,7 +1425,12 @@ class Engine:
             msg = "「%s」与你读过的一页隐隐相合（%s：%s），只是长法还差一些：%s你可以接着培育，也可以让它就此成形。" % (
                 word, nudge["codex_id"], nudge["clue"], nudge["text"])
         else:
-            msg = "「%s」不像图鉴里还没点化的任何一页。它照样可以成为这个世界的一部分。" % word
+            seen = None if self.self_play else getattr(self.judge, "last_seen", None)
+            msg = "「%s」不像图鉴里还没点化的任何一页。" % word
+            if seen:
+                detail["seen"] = seen
+                msg += "裁判眼里的它：%s " % seen
+            msg += "它照样可以成为这个世界的一部分。"
         msg += "（本局探查还剩 %d 次。）" % detail["probes_left"]
         probe = {"vein_row": v["id"], "tip": info["tip_id"], "sig": info["sig"],
                  "law": (self._law(w) or {}).get("text"), "ids": sorted(ids or [])}

@@ -31,10 +31,13 @@ class MergePreview(unittest.TestCase):
         wid = e.start_world("free", "石")["state"]["world_id"]
         ok(self, e, wid, "EXTEND", vein_id=1, new_word="甲")
         out = ok(self, e, wid, "BRANCH", source_type="seed", new_word="乙")
-        self.assertEqual(out["state"]["merge_preview"], [{"veins": ["#1", "#2"], "kinship": "异血"}])
+        self.assertEqual(out["state"]["merge_preview"], [{"veins": ["#1", "#2"], "kinship": "异血",
+                                                          "own_tags": {"#1": ["土"], "#2": ["水"]}}])
         out = ok(self, e, wid, "BRANCH", source_word="甲", vein_id=1, new_word="丙")   # 丙只带【土】，#1 那边也只有【土】
-        kin = {tuple(k["veins"]): k["kinship"] for k in out["state"]["merge_preview"]}
-        self.assertEqual(kin[("#1", "#3")], "近亲")
+        kin = {tuple(k["veins"]): k for k in out["state"]["merge_preview"]}
+        self.assertEqual(kin[("#1", "#3")]["kinship"], "近亲")
+        self.assertEqual(kin[("#1", "#3")]["own_tags"], {"#1": [], "#3": ["土"]})    # #1 分开之后什么都没长：看得出为什么近亲
+        kin = {k: v["kinship"] for k, v in kin.items()}
         self.assertEqual(kin[("#1", "#2")], "异血")
         brief = server.brief_state(out["state"])
         self.assertEqual(brief["kin"]["#1×#3"], "近亲")
@@ -201,6 +204,46 @@ class ProbeDoesNotOverpromise(unittest.TestCase):
         self.assertIn("够不上定型", out["message"])
         self.assertNotIn("现在定型就能点化", out["message"])
         self.assertFalse(next(v for v in out["state"]["veins"] if v["vein_id"] == "#2")["codex_resonance"])
+
+
+class MinimalAdditions(unittest.TestCase):
+    """澄第二回测评后的最小改动：探查没命中时说一句裁判眼里的造物；最后两回合再给开局命题。"""
+
+    def test_probe_miss_says_what_the_judge_sees(self):
+        e, judge = make({"甲": ["土"]})
+        wid = e.start_world("eternal_night", "夜")["state"]["world_id"]
+        ok(self, e, wid, "EXTEND", vein_id=1, new_word="甲")
+        out = ok(self, e, wid, "PROBE", vein_id=1)
+        self.assertEqual(out["detail"]["seen"], "（裁判眼里的甲）")
+        self.assertIn("裁判眼里的它", out["message"])
+
+    def test_solidify_does_not_ask_for_it(self):
+        e, judge = make({"甲": ["土"], "乙": ["水"]})
+        wid = e.start_world("eternal_night", "夜")["state"]["world_id"]
+        ok(self, e, wid, "EXTEND", vein_id=1, new_word="甲")
+        ok(self, e, wid, "EXTEND", vein_id=1, new_word="乙")
+        out = ok(self, e, wid, "SOLIDIFY", vein_id=1)
+        self.assertIsNone(judge.last_seen)
+        self.assertNotIn("裁判眼里", out["message"])
+
+    def test_imagery_prompt_only_asks_when_probing(self):
+        from wanwusheng.judge import prompt_imagery
+        self.assertIn('"seen"', prompt_imagery(True))
+        self.assertNotIn('"seen"', prompt_imagery())
+
+    def test_thesis_comes_back_near_the_end(self):
+        words = {w: ["土"] for w in "甲乙丙丁戊己庚辛壬癸子丑寅卯辰"}
+        e, _ = make(words)
+        wid = e.start_world("free", "石", thesis="石头会记得什么")["state"]["world_id"]
+        letters = list("甲乙丙丁戊己庚辛壬癸子丑寅卯")
+        for i, w in enumerate(letters[:12]):
+            st = ok(self, e, wid, "EXTEND", vein_id=1, new_word=w)["state"]
+            self.assertNotIn("thesis", server.brief_state(st), i)
+        st = ok(self, e, wid, "EXTEND", vein_id=1, new_word=letters[12])["state"]     # 用了 13 回合，还剩 2
+        self.assertEqual(server.brief_state(st)["thesis"], "石头会记得什么")
+        ok(self, e, wid, "EXTEND", vein_id=1, new_word=letters[13])
+        st = ok(self, e, wid, "SOLIDIFY", vein_id=1)["state"]
+        self.assertIn("石头会记得什么", st["next"])                                 # 回合尽了，封瓶前再提一次
 
 
 if __name__ == "__main__":

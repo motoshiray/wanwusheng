@@ -142,7 +142,12 @@ def prompt_seed():
     ])
 
 
-def prompt_imagery():
+def prompt_imagery(with_seen=False):
+    tail = ([
+        "seen：再用一句话（不超过 40 个字）写出你眼里这个造物在这个世界里究竟是什么东西。"
+        "只写你看见了什么，用肯定的句子；不写它不是什么、不明确是什么，不提任何图鉴条目，不说它像不像、缺什么，也不给修改建议。",
+        '输出格式：{"matched_ids": ["..."], "seen": "..."}，没有契合的 matched_ids 就输出空数组。',
+    ] if with_seen else ['输出格式：{"matched_ids": ["..."]}，没有契合的就输出空数组。'])
     return "\n\n".join([
         _GUARD,
         "任务：给你一个造物（末端词、完整演化路径、血统）和若干图鉴条目的意象描述，"
@@ -157,8 +162,7 @@ def prompt_imagery():
         "输入里若有「本界法则」：那是这个世界唯一一条与常理不同的规律。图鉴意象的核心若是某种反常，"
         "这种反常必须正是这条法则的体现才算契合；造物的反常属于另一个维度时（法则说的是重力，造物却靠影子照明），不算。"
         "输入里没有这一项时，不考虑这一条。",
-        '输出格式：{"matched_ids": ["..."]}，没有契合的就输出空数组。',
-    ])
+    ] + tail)
 
 
 CHRONICLE_EXAMPLES = """《创世志》风格范例（古典博物志手稿口吻：克制、具体、不强行升华，允许荒芜与寂静）
@@ -331,15 +335,21 @@ class Judge:
         out = self._ask(prompt_law(), payload, "law")
         return out.get("law")
 
-    def imagery(self, canonical_word, path_text, bloodline_sig, entries, chapter_name=None, law=None):
-        """entries: [{id, imagery}]。返回契合的条目 id 列表。chapter_name：造物所在的章节；law：本局已立的法则。"""
+    def imagery(self, canonical_word, path_text, bloodline_sig, entries, chapter_name=None, law=None, seen=False):
+        """entries: [{id, imagery}]。返回契合的条目 id 列表。chapter_name：造物所在的章节；law：本局已立的法则。
+        seen：探查时顺带要一句「裁判眼里这个造物是什么」，放在 self.last_seen（同一次调用，不多问一次）。"""
+        self.last_seen = None
         payload = {"章节": chapter_name or "", "造物": canonical_word, "演化路径": path_text, "血统": bloodline_sig,
                    "图鉴条目": entries}
         if law:
             payload["本界法则"] = law
         valid = [e["id"] for e in entries]
-        schema = _obj({"matched_ids": {"type": "array", "items": {"type": "string", "enum": valid}}})
-        out = self._ask(prompt_imagery(), payload, "imagery", schema)
+        fields = {"matched_ids": {"type": "array", "items": {"type": "string", "enum": valid}}}
+        if seen:
+            fields["seen"] = {"type": "string"}
+        out = self._ask(prompt_imagery(seen), payload, "imagery", _obj(fields))
+        if seen and isinstance(out.get("seen"), str) and out["seen"].strip():
+            self.last_seen = " ".join(out["seen"].split())[:60]
         ids = out.get("matched_ids")
         if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
             raise JudgeError("matched_ids 不是字符串列表")
@@ -532,8 +542,9 @@ class MockJudge(Judge):
             raise JudgeError("MockJudge 没有登记词：%s" % word)
         return list(self.words[word])
 
-    def imagery(self, canonical_word, path_text, bloodline_sig, entries, chapter_name=None, law=None):
+    def imagery(self, canonical_word, path_text, bloodline_sig, entries, chapter_name=None, law=None, seen=False):
         self.calls["imagery"] += 1
+        self.last_seen = "（裁判眼里的%s）" % canonical_word if seen else None
         self.laws_seen.append(law)
         self.imagery_chapters = getattr(self, "imagery_chapters", []) + [chapter_name]
         valid = {e["id"] for e in entries}
