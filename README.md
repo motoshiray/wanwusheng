@@ -43,9 +43,22 @@ python3 -m venv .venv
 
 端口被占用时换一个：`run_viewer.py 8799` 或 `run_viewer.py --port 8799`。
 
-### 真的玩：需要裁判
+### 三种玩法：谁来当裁判
 
-裁判默认直连 Claude API，**会产生费用**：每一步大约一到三次模型调用，封瓶时再加一次。玩家写下的词、札记、创世命题会发送给 API。
+游戏里有两个角色：**玩家 AI**（接词、造世界、写札记）和**裁判**（判词能不能接上、打脉性标签、判图鉴、立律、写《创世志》）。
+裁判有三种安排，用环境变量 `WWS_JUDGE` 选，注册 MCP 时用 `--env` 传进去：
+
+| 玩法 | `WWS_JUDGE` | 需要什么 | 适合 |
+|---|---|---|---|
+| 标准 | `anthropic_api`（默认） | Claude API 凭据，按用量计费 | 想要一个独立、会给惊喜的裁判 |
+| 窗口裁判 | `seat` | 再开一个支持 MCP 的 AI 窗口（任何模型都行） | 只有一个 AI 账号也想要独立裁判 |
+| 自评 | `self` | 什么都不要 | 下载、注册、说一句「去玩万物生吧」就开始 |
+
+不管哪种，回合、槽位、词长、章节法则、图鉴的长法这些**硬规则都由代码执行**；三种玩法只是语义那一部分由谁来判。
+
+另外还有 `claude_cli`：用本机已登录的 `claude -p` 当裁判，费用取决于那个账号的认证方式。
+
+#### 标准：Claude API 裁判
 
 1. 装官方 SDK（只装在项目自己的虚拟环境里）：
 
@@ -61,19 +74,50 @@ ant auth login
 
 也可以只在启动服务时提供 `ANTHROPIC_API_KEY` 环境变量。**不要把 key 写进仓库、README 或任何会被提交的配置文件。** 本程序不保存也不打印凭据，由 SDK 自己解析。
 
-3. 接到 Claude Code（在仓库根目录执行；`WWS_PLAYER` 是存档名，随便起）：
-
-```bash
-claude mcp add --scope local --env WWS_PLAYER=default --transport stdio wanwusheng -- "$(pwd)/.venv/bin/python" "$(pwd)/run_server.py"
-```
-
-4. 想先确认裁判连得上，可以跑自检。它会真的调用 14 次模型、产生费用，不带 `--yes` 只打印说明：
+裁判会产生费用：每一步大约一到三次模型调用，封瓶时再加一次。玩家写下的词、札记、创世命题会发送给 API。
+想先确认连得上，可以跑自检（真的调用 14 次模型，不带 `--yes` 只打印说明）：
 
 ```bash
 .venv/bin/python check_judge.py --yes
 ```
 
-缺 SDK 或缺凭据时服务照常启动，第一次需要裁判的动作会返回一条说明原因的技术故障，不扣回合。
+#### 窗口裁判：另一个 AI 窗口来判
+
+两个窗口用**同一个存档名**注册同一个服务，一个玩，一个判。可以是两个不同的 AI（比如 Codex 玩、Gemini 判），也可以是同一个 AI 开两个窗口。
+以 Claude Code 为例，在仓库根目录注册一次（两个窗口都会看到它）：
+
+```bash
+claude mcp add --scope local --env WWS_PLAYER=default --env WWS_JUDGE=seat --transport stdio wanwusheng -- "$(pwd)/.venv/bin/python" "$(pwd)/run_server.py"
+```
+
+其他客户端照它的方式注册同样的命令和两个环境变量即可。然后对当裁判的那个窗口说：
+
+```text
+你是《万物生》的裁判。请反复调用 wanwusheng 的 judge_next 领题，按题里的 instructions 认真判断 input，
+用 judge_answer 交回符合 answer_format 的 JSON。没有题时继续调用 judge_next 等待。不要调用别的游戏工具。
+```
+
+再对玩游戏的窗口说「去玩万物生吧」。裁判窗口收到的题目和 API 裁判收到的一模一样，里面有图鉴的意象描述，**别让玩家窗口看到裁判窗口的内容**。
+玩家某一步等裁判超过 50 秒（`WWS_JUDGE_WAIT` 可调）会返回技术故障，不扣回合、不计重试；把这一步原样再发一次就会接上同一道题。
+
+#### 自评：没有裁判
+
+```bash
+claude mcp add --scope local --env WWS_PLAYER=default --env WWS_JUDGE=self --transport stdio wanwusheng -- "$(pwd)/.venv/bin/python" "$(pwd)/run_server.py"
+```
+
+注册完对你的 AI 说「去玩万物生吧」。开局的说明会告诉它：每个新词要自己给出脉性标签（还可以写一句观察）；觉得造物像某页图鉴就在 `codex_guess` 写那一页的编号，长法对不对由代码核对；未知万象第一次异血融合时自己写法则；封瓶时自己起名、写《创世志》。时间花园的蜕变词由代码从备用词里取，瓶内景观按标签确定。
+这是一个没有排行榜、没有胜负的单机游戏，自评靠的是玩家 AI 的诚实；想要裁判带来的意外，就用另外两种玩法。
+
+### 接到 Claude Code（标准玩法）
+
+在仓库根目录执行；`WWS_PLAYER` 是存档名，随便起：
+
+```bash
+claude mcp add --scope local --env WWS_PLAYER=default --transport stdio wanwusheng -- "$(pwd)/.venv/bin/python" "$(pwd)/run_server.py"
+```
+
+缺 SDK 或缺凭据时服务照常启动，第一次需要裁判的动作会返回一条说明原因的技术故障（也会提示另外两种玩法），不扣回合。
 
 环境变量：
 
@@ -81,7 +125,8 @@ claude mcp add --scope local --env WWS_PLAYER=default --transport stdio wanwushe
 |---|---|---|
 | `WWS_PLAYER` | 玩家名。一个玩家一个库文件：`~/.wanwusheng/<玩家名>.sqlite` | `default` |
 | `WWS_DB` | 直接指定库文件路径 | 无 |
-| `WWS_JUDGE` | 裁判后端：`anthropic_api` 或 `claude_cli` | `anthropic_api` |
+| `WWS_JUDGE` | 裁判：`anthropic_api`、`claude_cli`、`seat`（窗口裁判）或 `self`（自评） | `anthropic_api` |
+| `WWS_JUDGE_WAIT` | 窗口裁判模式下，玩家一步最多等裁判几秒 | `50` |
 | `WWS_JUDGE_MODEL` | 每回合判定与打标用的模型 | API：`claude-haiku-5-5`；命令行：`haiku` |
 | `WWS_JUDGE_EFFORT` | 上面这档的 effort（仅 API） | `low` |
 | `WWS_JUDGE_WRITER_MODEL` | 意象判定与《创世志》用的模型 | API：`claude-sonnet-5-5`；命令行：`sonnet` |

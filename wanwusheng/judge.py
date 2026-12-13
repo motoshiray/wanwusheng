@@ -1,9 +1,11 @@
 """软裁判：只管语义。四种调用都要求严格 JSON 输出，引擎负责校验与缓存。
 
-后端：
-  AnthropicApiJudge  直连 Claude API（官方 anthropic SDK；凭据由 SDK 从环境里解析）
-  ClaudeCliJudge     通过本机 `claude -p` 调用（需要命令行已登录）
-  MockJudge          测试用，按脚本作答
+后端（环境变量 WWS_JUDGE 选）：
+  anthropic_api  AnthropicApiJudge  直连 Claude API（官方 anthropic SDK；凭据由 SDK 从环境里解析）。默认。
+  claude_cli     ClaudeCliJudge     通过本机 `claude -p` 调用（需要命令行已登录）
+  seat           SeatJudge          窗口裁判：另一个 AI 窗口通过 judge_next / judge_answer 当裁判
+  self           SelfJudge          自评：没有裁判，语义由玩家 AI 自己判断，硬规则照样由代码执行
+  MockJudge      测试用，按脚本作答
 """
 
 import json
@@ -314,23 +316,17 @@ class Judge:
         return clean_tags(self._ask(prompt_seed(), {"种子词": word}, "seed").get("tags"))
 
     def law(self, chapter_name, paths, new_word, note=None):
+        """第四章：本局第一次异血融合时写本界法则；输出先过 normalize_law。"""
+        return normalize_law(self._law_text(chapter_name, paths, new_word, note))
+
+    def _law_text(self, chapter_name, paths, new_word, note=None):
         """第四章：本局第一次异血融合时，由相撞的两条脉与交汇出的新词写出本界唯一的法则。
         note 是玩家这一步的札记：给裁判参考方向，法则仍须从两条脉里来。"""
         payload = {"章节": chapter_name, "相撞的两条脉": paths, "交汇出的新词": new_word}
         if note:
             payload["玩家札记"] = note
         out = self._ask(prompt_law(), payload, "law")
-        text = out.get("law")
-        if not isinstance(text, str):
-            raise JudgeError("法则不是文本")
-        text = " ".join(text.split()).strip("「」『』\"'“”‘’ ").rstrip("。.；;！!")
-        if not re.search(r"[\u3400-\u9fffA-Za-z0-9]", text):
-            raise JudgeError("法则只有标点或空白")
-        if len(text) > 25:
-            raise JudgeError("法则超过 25 个字")
-        if re.search(r"[。！？!?\n]", text):
-            raise JudgeError("法则不止一句")
-        return text
+        return out.get("law")
 
     def imagery(self, canonical_word, path_text, bloodline_sig, entries, chapter_name=None, law=None):
         """entries: [{id, imagery}]。返回契合的条目 id 列表。chapter_name：造物所在的章节；law：本局已立的法则。"""
@@ -357,6 +353,20 @@ class Judge:
         return {"world_name": name.strip()[:12], "chronicle": text.strip()[:400]}
 
 
+def normalize_law(text):
+    """法则：标准化之后须是 1–25 字的一句话。不合格就报错，不截断后硬存。"""
+    if not isinstance(text, str):
+        raise JudgeError("法则不是文本", "法则须是一句话")
+    text = " ".join(text.split()).strip("「」『』\"'“”‘’ ").rstrip("。.；;！!")
+    if not re.search(r"[\u3400-\u9fffA-Za-z0-9]", text):
+        raise JudgeError("法则只有标点或空白", "法则须是一句有内容的话")
+    if len(text) > 25:
+        raise JudgeError("法则超过 25 个字", "法则不能超过 25 个字")
+    if re.search(r"[。！？!?\n]", text):
+        raise JudgeError("法则不止一句", "法则只能是一句话")
+    return text
+
+
 class AnthropicApiJudge(Judge):
     """直连 Claude API。凭据不经过本程序：由 SDK 的零参数客户端从环境里解析（ANTHROPIC_API_KEY 等）。
 
@@ -381,7 +391,8 @@ class AnthropicApiJudge(Judge):
         try:
             self.client = anthropic.Anthropic()
         except Exception as e:  # 没有任何可用凭据时，客户端在构造阶段就会报错
-            raise JudgeError("无法建立 API 客户端：%s" % e, "没有可用的 API 凭据（运行 ant auth login，或设置 ANTHROPIC_API_KEY）")
+            raise JudgeError("无法建立 API 客户端：%s" % e, "没有可用的 API 凭据（运行 ant auth login，或设置 ANTHROPIC_API_KEY）；"
+                             "也可以不用 API：设 WWS_JUDGE=seat 让另一个 AI 窗口当裁判，或 WWS_JUDGE=self 由你自己判断")
 
     def _complete(self, system, user, schema=None, task=None):
         sdk = self._sdk
@@ -519,7 +530,42 @@ class MockJudge(Judge):
         return {"world_name": "试作之瓶", "chronicle": "此界以%s为始。" % payload.get("种子词", "")}
 
 
-BACKENDS = {"anthropic_api": AnthropicApiJudge, "claude_cli": ClaudeCliJudge}
+class SeatJudge(Judge):
+    """窗口裁判：题目放进队列，等另一个 AI 窗口来判。题目和 API 裁判收到的完全一样。
+    等不到就算一次技术故障（不扣回合、不计重试）；题留在队列里，玩家重发这一步时接着等同一道题。"""
+
+    def __init__(self, queue_path=None, wait=None):
+        from . import seat
+        from .db import default_db_path
+        self.queue = seat.Queue(queue_path or seat.queue_path(default_db_path()))
+        self.wait = float(wait if wait is not None else os.environ.get("WWS_JUDGE_WAIT", 50))
+
+    def _complete(self, system, user, schema=None, task=None):
+        answer = self.queue.submit(task, system, user, schema or {}, self.wait)
+        if answer is None:
+            raise JudgeError("窗口裁判没有在 %d 秒内作答" % self.wait,
+                             "裁判窗口还没回答。请确认另一个窗口正在当裁判（让它调用 judge_next），"
+                             "然后再发一次这一步；带上同一个 request_id 不会重复扣。")
+        return answer
+
+
+class SelfJudge:
+    """自评：没有裁判。引擎看到 self_play 就改用玩家在参数里填的标签、图鉴猜测、法则和创世志；
+    词表、长度、章节法则、图鉴脉象这些硬规则照样由代码执行。万一有哪里漏了分支调到这里，就报一个说得清的错。"""
+
+    self_play = True
+
+    def __getattr__(self, name):
+        def refuse(*args, **kwargs):
+            raise JudgeError("自评模式不调用裁判：%s" % name, "自评模式下这一步需要你自己在参数里填写")
+        return refuse
+
+
+BACKENDS = {"anthropic_api": AnthropicApiJudge, "claude_cli": ClaudeCliJudge, "seat": SeatJudge}
+
+
+def judge_mode():
+    return os.environ.get("WWS_JUDGE", "anthropic_api")
 
 
 class LazyJudge:
@@ -535,7 +581,9 @@ class LazyJudge:
 
 
 def default_judge():
-    kind = os.environ.get("WWS_JUDGE", "anthropic_api")
+    kind = judge_mode()
+    if kind == "self":
+        return SelfJudge()
     if kind not in BACKENDS:
-        raise JudgeError("未知的裁判后端 WWS_JUDGE=%s（可用：%s）" % (kind, "、".join(BACKENDS)))
+        raise JudgeError("未知的裁判后端 WWS_JUDGE=%s（可用：%s、self）" % (kind, "、".join(BACKENDS)))
     return LazyJudge(BACKENDS[kind])

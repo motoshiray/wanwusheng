@@ -111,3 +111,25 @@ def display_bloodline(active, relic=()):
     if not relic:
         return here
     return "本界%s｜遗痕【%s】" % (here, "·".join(relic_only) or "同本界")
+
+
+# 自评模式没有裁判挑景观：按这个词的脉性，在本章的词表里挑最贴近的地貌，颜色和微粒按标签确定地取。
+TERRAIN_AFFINITY = {
+    "void": {"虚", "暗"}, "tundra_rock": {"寒", "土"}, "abyss_water": {"水", "暗"}, "cavern_crystal": {"土", "光"},
+    "glow_grove": {"生", "光"}, "ruin_spire": {"器", "忆", "死"},
+    "flower_bed": {"生", "光"}, "time_court": {"时", "器"}, "wither_field": {"死", "时"}, "amber_crystal": {"土", "时"},
+    "year_stream": {"水", "时"}, "era_town": {"器", "忆"},
+    "open_sea": {"水", "风"}, "reef_garden": {"生", "水"}, "sunken_ruin": {"器", "忆", "土"}, "tide_flat": {"水", "土", "虚"},
+    "abyss_trench": {"暗", "死"}, "pearl_bed": {"忆", "光"},
+    "loom_field": {"器", "生"}, "inverted_isle": {"土", "风"}, "star_orrery": {"光", "时", "虚"}, "endless_arcade": {"器", "忆", "暗"},
+}
+
+
+def visual_from_tags(chapter_id, tags):
+    vs = visual_set(chapter_id)
+    tags = set(tags)
+    terrain = max(vs["terrain"], key=lambda t: (len(TERRAIN_AFFINITY.get(t, set()) & tags), -vs["terrain"].index(t)))
+    n = sum(_ORDER.get(t, 0) for t in tags)
+    particles = [p for p in vs["particle"] if p != "none"] or ["none"]
+    return {"palette": vs["palette"][n % len(vs["palette"])], "terrain": terrain,
+            "particle": particles[n % len(particles)], "atmosphere": "drifting"}

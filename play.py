@@ -17,14 +17,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from wanwusheng.db import default_db_path  # noqa: E402
 from wanwusheng.engine import Engine  # noqa: E402
 from wanwusheng.judge import default_judge  # noqa: E402
-from wanwusheng.server import INSTRUCTIONS, TOOLS, dumps, render  # noqa: E402
+from wanwusheng.server import dumps, instructions, render, tools  # noqa: E402
 
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("help", "-h", "--help"):
-        print(INSTRUCTIONS)
+        print(instructions())
         print()
-        for tool in TOOLS:
+        for tool in tools():
             print("【%s】%s" % (tool["name"], tool["description"]))
             print("  参数：%s" % json.dumps(tool["inputSchema"]["properties"], ensure_ascii=False))
             print()

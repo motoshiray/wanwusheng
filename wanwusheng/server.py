@@ -11,7 +11,8 @@ import traceback
 from . import __version__
 from .db import default_db_path
 from .engine import Engine, load_chapters
-from .judge import default_judge
+from .judge import default_judge, judge_mode
+from .tags import TAGS, TAG_BOUNDARIES
 
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
@@ -61,7 +62,9 @@ TOOLS = [
             "chapter_id": {"type": "string", "enum": list(_CHAPTERS)},
             "seed_word": {"type": "string"},
             "relic_creation_id": {"type": "integer"},
-            "thesis": {"type": "string"}}, "required": ["chapter_id"]},
+            "thesis": {"type": "string"},
+            "seed_tags": {"type": "array", "items": {"type": "string"},
+                          "description": "只在自评模式下、自由创世自拟种子时用：1–2 个脉性标签"}}, "required": ["chapter_id"]},
     },
     {
         "name": "get_world_state",
@@ -106,11 +109,79 @@ TOOLS = [
 ]
 
 
+_QUEUES = {}
+
+
+def seat_queue(engine):
+    """裁判窗口用的任务队列：和玩家窗口靠同一个存档名找到同一个队列文件。"""
+    from . import seat
+    path = seat.queue_path(engine.db_path)
+    if path not in _QUEUES:
+        _QUEUES[path] = seat.Queue(path)
+    return _QUEUES[path]
+
+
+# ------------------------------------------------------------------ 三种玩法：说明和工具按 WWS_JUDGE 切换
+SELF_NOTE = (
+    "\n【本局是自评模式：没有独立裁判，语义由你自己判断】\n"
+    "代码照样执行所有硬规则（回合、槽位、词长、章节法则、图鉴的长法），但词能不能接上、打什么标签、像不像图鉴，由你来定。"
+    "请像一个公正的裁判那样对待自己：新词要真的能从前词演化而来（因果、转化、衍生或意象交融），同义反复和硬跳都不算。\n"
+    "1. EXTEND / BRANCH / MERGE 的 params 里除了 new_word，还要写 tags：从下面 16 个脉性里选。默认只选 1 个，落在这个词的核心本体上；"
+    "只有字面明示两种并重的本质（如热泉＝热·水）或融合出的新词才选 2 个。可以再写 feedback：一句克制的、古典博物志口吻的观察。\n"
+    + "\n".join("   %s：%s" % (t, TAG_BOUNDARIES[t]) for t in TAGS) + "\n"
+    "2. SOLIDIFY：如果你觉得这个造物正是图鉴里的某一页，在 params.codex_guess 写那一页的编号（如 SO-03）；"
+    "长法对不对由代码核对，对上了就点化，没对上会告诉你差在哪一类。不像任何一页就不填。\n"
+    "3. 未知万象：本局第一次异血融合会立律，那一步要在 params.law 写一句 25 字以内、只改动一个维度的本界法则。\n"
+    "4. SEAL：在 params 里写 world_name（4–7 个字）和 chronicle（80–140 字的《创世志》，只写瓶中确有之物）。\n"
+    "时间花园的蜕变词由代码从备用词里取。"
+)
+SEAT_NOTE = (
+    "\n【本局是窗口裁判模式：裁判在另一个 AI 窗口】\n"
+    "这个服务有两种用法。玩游戏的窗口照常用 start_world / take_action 等工具，不要碰 judge_next / judge_answer。"
+    "当裁判的窗口只用 judge_next 和 judge_answer：反复调用 judge_next 领题，按题里的 instructions 判断 input，"
+    "用 judge_answer 交回符合 answer_format 的 JSON；没有题时接着调用 judge_next 等。\n"
+    "玩家这边：某一步等裁判太久会返回 technical_error（不扣回合、不计重试），过一会儿把这一步原样再发一次，"
+    "最好带上同一个 request_id。"
+)
+JUDGE_TOOLS = [
+    {
+        "name": "judge_next",
+        "description": "【只给当裁判的窗口用】领下一道要判的题。没有题时最多等 wait_seconds 秒（默认 45）再返回 idle。"
+                       "返回 job_id、instructions（裁判守则）、input（题目）、answer_format（回答格式）。",
+        "inputSchema": {"type": "object", "properties": {"wait_seconds": {"type": "integer"}}},
+    },
+    {
+        "name": "judge_answer",
+        "description": "【只给当裁判的窗口用】交卷：job_id 和 answer（一个符合 answer_format 的 JSON 对象）。格式不对会说明哪里不对，改好再交。",
+        "inputSchema": {"type": "object", "properties": {"job_id": {"type": "integer"}, "answer": {"type": "object"}},
+                        "required": ["job_id", "answer"]},
+    },
+]
+
+
+def instructions():
+    mode = judge_mode()
+    return INSTRUCTIONS + (SELF_NOTE if mode == "self" else SEAT_NOTE if mode == "seat" else "")
+
+
+def tools():
+    return TOOLS + (JUDGE_TOOLS if judge_mode() == "seat" else [])
+
+
 def call_tool(engine, name, args):
     args = args or {}
     if name == "start_world":
         return engine.start_world(args.get("chapter_id"), args.get("seed_word"),
-                                  args.get("relic_creation_id"), args.get("thesis"))
+                                  args.get("relic_creation_id"), args.get("thesis"), args.get("seed_tags"))
+    if name in ("judge_next", "judge_answer"):
+        if judge_mode() != "seat":
+            raise KeyError(name)
+        q = seat_queue(engine)
+        if name == "judge_next":
+            wait = args.get("wait_seconds", 45)
+            wait = min(55, max(0, wait)) if isinstance(wait, (int, float)) and not isinstance(wait, bool) else 45
+            return q.next(wait)
+        return q.answer(args.get("job_id"), args.get("answer"))
     if name == "get_world_state":
         return engine.get_world_state(args.get("world_id"))
     if name == "take_action":
@@ -356,11 +427,11 @@ def handle(engine, msg):
             result = {"protocolVersion": wanted if wanted in PROTOCOLS else PROTOCOLS[-1],
                       "capabilities": {"tools": {}},
                       "serverInfo": {"name": "wanwusheng", "version": __version__},
-                      "instructions": INSTRUCTIONS}
+                      "instructions": instructions()}
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": TOOLS}
+            result = {"tools": tools()}
         elif method == "tools/call":
             params = msg.get("params") or {}
             try:

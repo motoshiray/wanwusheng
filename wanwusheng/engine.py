@@ -10,8 +10,8 @@ import traceback
 from collections import Counter
 
 from . import db as dbm
-from .judge import JUDGE_VERSION, JudgeError
-from .tags import VISUAL, display_bloodline, signature, sort_tags, visual_set
+from .judge import JUDGE_VERSION, JudgeError, clean_tags, normalize_law
+from .tags import TAGS, VISUAL, display_bloodline, signature, sort_tags, visual_from_tags, visual_set
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 
@@ -235,8 +235,11 @@ def vein_rule_gaps(rules, info):
 
 class Engine:
     def __init__(self, db_path, judge, config=None, rng=None):
+        self.db_path = db_path
         self.conn = dbm.connect(db_path)
         self.judge = judge
+        # 自评模式：没有裁判，语义部分由玩家在参数里自己填。看类型上的标记，免得惰性后端提前去建客户端。
+        self.self_play = bool(getattr(type(judge), "self_play", False))
         self.cfg = dict(CONFIG, **(config or {}))
         self.chapters = load_chapters()
         self.rng = rng or random.Random()
@@ -269,6 +272,19 @@ class Engine:
         if not w:
             raise Precondition("bad_world_id", "没有这个世界：%s" % world_id)
         return w
+
+    def _self_tags(self, raw, what="tags"):
+        try:
+            return clean_tags(raw)
+        except JudgeError:
+            raise Precondition("bad_tags", "自评模式下 %s 须是 1–2 个脉性标签，只能从这 16 个里选：%s" % (what, "、".join(TAGS)))
+
+    def _self_verdict(self, w, params):
+        """自评模式的「判定」：玩家说成立就成立，标签由玩家给，景观按标签确定。词表和数量照样核对。"""
+        tags = self._self_tags(params.get("tags"))
+        feedback = self._short(params.get("feedback"), 120, "feedback") or ""
+        return {"verdict": "pass", "reason": "", "tags": tags, "feedback": feedback,
+                "visual_tags": visual_from_tags(w["chapter_id"], tags)}
 
     def _lock(self, w):
         """要写这一局之前：抢写锁，再核对这一局在我们读状态、等裁判的这段时间里有没有被别处动过。
@@ -487,7 +503,7 @@ class Engine:
         path = self._path_text(nodes, tip["id"])
         visual = visual_set(ch["chapter_id"])
         got, fallback = None, False
-        for _ in range(2):                       # 裁判给的词不合用就再要一次
+        for _ in range(0 if self.self_play else 2):   # 裁判给的词不合用就再要一次；自评模式直接用备用词
             try:
                 out = self.judge.mutate(ch["chapter_name"], step["type"], path, tip["word"], self._world_context(w), visual)
             except JudgeError:
@@ -508,7 +524,7 @@ class Engine:
                           (nid, vein["id"]))
         event = {"type": step["type"], "vein_id": "#%d" % vein["label"], "from": tip["word"], "new_word": got["word"],
                  "tags": step["tags"], "feedback": got["feedback"], "visual_tags": got["visual_tags"]}
-        if fallback:
+        if fallback and not self.self_play:
             event["fallback"] = True
         self._log(w, "MUTATION", {}, None, "ok", event)
         return event
@@ -743,9 +759,9 @@ class Engine:
         }
 
     # ------------------------------------------------------------ public API
-    def start_world(self, chapter_id, seed_word=None, relic_creation_id=None, thesis=None):
+    def start_world(self, chapter_id, seed_word=None, relic_creation_id=None, thesis=None, seed_tags=None):
         try:
-            return self._start_world(chapter_id, seed_word, relic_creation_id, thesis)
+            return self._start_world(chapter_id, seed_word, relic_creation_id, thesis, seed_tags)
         except Precondition as e:
             self.conn.rollback()
             return {"result": "precondition_failed", "code": e.code, "message": e.message}
@@ -757,7 +773,7 @@ class Engine:
             traceback.print_exc(file=sys.stderr)
             return {"result": "technical_error", "message": "内部错误，这一局没有开成，可以再试一次。"}
 
-    def _start_world(self, chapter_id, seed_word, relic_creation_id, thesis):
+    def _start_world(self, chapter_id, seed_word, relic_creation_id, thesis, seed_tags_in=None):
         ch = self.chapters.get(chapter_id)
         if not ch:
             raise Precondition("bad_chapter", "没有这个章节：%r（可用：%s）" % (chapter_id, "、".join(self.chapters)))
@@ -784,7 +800,12 @@ class Engine:
                 seed_tags = list(pool[seed_word])
             elif chapter_id == "free":
                 seed_word = self._check_word(seed_word, "seed_word")
-                seed_tags = self.judge.tag_seed(seed_word)
+                if self.self_play:
+                    if seed_tags_in is None:
+                        raise Precondition("bad_tags", "自评模式下自拟种子要同时给 seed_tags（1–2 个脉性标签）")
+                    seed_tags = self._self_tags(seed_tags_in, "seed_tags")
+                else:
+                    seed_tags = self.judge.tag_seed(seed_word)
             else:
                 raise Precondition("bad_seed", "本章种子池：%s" % "、".join(pool))
         if self.conn.in_transaction:
@@ -1056,8 +1077,21 @@ class Engine:
         relic = json.loads(w["relic_tags_json"])
         parents = [(nodes[i]["word"], signature(self._tags_of(nodes, self._ancestors(nodes, i) - gone) + relic))
                    for i in parent_ids]
-        res, cache_hit = self._judge_evolve(w, action, parents, new_word,
-                                            lambda tags: self._chapter_rule(w, tags, base_len, parent_active))
+        self._self_law = None
+        if self.self_play:
+            res, cache_hit = self._self_verdict(w, params), False
+            if action == "MERGE" and self._chapter(w).get("rule_id") == "law_collapse" and not self._law(w) \
+                    and self._merge_kin(nodes, ia["tip_id"], ib["tip_id"], gone)["distinct"]:
+                if not params.get("law"):
+                    raise Precondition("law_needed", "这是本局第一次异血融合，会立律：请在 params.law 里写一句 25 字以内的本界法则"
+                                                     "（只改动一个维度，要看得出是从这两条脉里来的）。")
+                try:
+                    self._self_law = normalize_law(params["law"])
+                except JudgeError as e:
+                    raise Precondition("bad_law", e.public)
+        else:
+            res, cache_hit = self._judge_evolve(w, action, parents, new_word,
+                                                lambda tags: self._chapter_rule(w, tags, base_len, parent_active))
         self._lock(w)
         kind, reason = None, None
         if res["verdict"] != "pass":
@@ -1102,7 +1136,7 @@ class Engine:
                 if chapter.get("rule_id") == "law_collapse" and not self._law(w):
                     if meta["distinct"]:
                         # 裁判失败就是技术故障：整步回滚，不耗回合，可以重试。
-                        text = self.judge.law(chapter["chapter_name"],
+                        text = self._self_law if self.self_play else self.judge.law(chapter["chapter_name"],
                                               [self._path_text(nodes, ia["tip_id"], ia["faded_ids"]),
                                                self._path_text(nodes, ib["tip_id"], ib["faded_ids"])], new_word,
                                               **({"note": note} if note else {}))
@@ -1144,7 +1178,7 @@ class Engine:
         vein = self._one("SELECT * FROM veins WHERE id=?", vein_row_id)
         info = self._vein_info(w, nodes, vein)
         candidates = [e for e in self._locked_entries(w) if vein_rules_ok(e["vein_rules"], info)]
-        if not candidates:
+        if not candidates or self.self_play:
             return False
         try:
             ids = self.judge.imagery(info["tip_word"], self._path_text(nodes, info["tip_id"], info["faded_ids"]), info["sig"],
@@ -1197,6 +1231,25 @@ class Engine:
         unlocked, near, ids, nudge = None, None, None, None
         if v["resonance_codex_id"] and v["resonance_codex_id"] in {e["id"] for e in vein_ok}:
             unlocked = next(e for e in vein_ok if e["id"] == v["resonance_codex_id"])
+        elif locked and self.self_play:
+            guess = params.get("codex_guess")
+            if guess is not None and (not isinstance(guess, str) or guess not in {e["id"] for e in self._chapter(w)["codex"]}):
+                raise Precondition("bad_guess", "codex_guess 须是本章图鉴的编号（如 %s），不像任何一页就不填"
+                                   % "、".join(e["id"] for e in self._chapter(w)["codex"][:2]))
+            ids = {guess} & {e["id"] for e in locked} if guess else set()
+            both = self._by_priority([e for e in vein_ok if e["id"] in ids])
+            if both:
+                unlocked = both[0]
+            else:
+                brushed = self._by_priority([e for e in locked if e["id"] in ids])
+                if brushed:
+                    gaps = vein_rule_gaps(brushed[0]["vein_rules"], info)
+                    nudge = {"codex_id": brushed[0]["id"], "clue": brushed[0]["clue"], "kind": gaps[0][0],
+                             "text": "".join(text for _, text in gaps), "count": len(gaps), "other_gaps": 0}
+                    e = brushed[0]
+                    here = self._one("SELECT COUNT(*) FROM near_misses WHERE world_id=? AND codex_id=?", wid, e["id"])[0]
+                    if not here and self._hints_committed(e["id"]) < min(self.cfg["hints_per_entry"], len(e["hints"])):
+                        near = e
         elif locked:
             ids = set(self.judge.imagery(word, path, info["sig"],
                                          [{"id": e["id"], "imagery": e["imagery"]} for e in locked],
@@ -1307,7 +1360,14 @@ class Engine:
         }
         if self._law(w):
             payload["本界法则"] = self._law(w)["text"]
-        named = self.judge.chronicle(payload)  # 失败即技术故障，状态不变，可重试 SEAL
+        if self.self_play:
+            name, text = params.get("world_name"), params.get("chronicle")
+            if not (isinstance(name, str) and NAME_RE.fullmatch(name.strip() or "-")) or not isinstance(text, str) or not text.strip():
+                raise Precondition("chronicle_needed", "自评模式下封瓶要你自己起名、写《创世志》：params 里写 world_name"
+                                                       "（4–7 个字，不含标点）和 chronicle（80–140 字，只写瓶中确有之物）。")
+            named = {"world_name": name.strip()[:12], "chronicle": self._short(text, 400, "chronicle")}
+        else:
+            named = self.judge.chronicle(payload)  # 失败即技术故障，状态不变，可重试 SEAL
         self._lock(w)
         self._settle(wid)
 
